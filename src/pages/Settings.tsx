@@ -1,6 +1,7 @@
 import classNames from "classnames";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { useLocation } from "react-router-dom";
 import { useAsyncFn } from "react-use";
 
 import {
@@ -40,7 +41,7 @@ import { useLanguageStore } from "@/stores/language";
 import { usePreferencesStore } from "@/stores/preferences";
 import { useSubtitleStore } from "@/stores/subtitles";
 import { usePreviewThemeStore, useThemeStore } from "@/stores/theme";
-import { scrollToElement, scrollToHash } from "@/utils/scroll";
+import { scrollToElement } from "@/utils/scroll";
 
 import { SubPageLayout } from "./layouts/SubPageLayout";
 import { AppInfoPart } from "./parts/settings/AppInfoPart";
@@ -167,7 +168,16 @@ export function AccountSettings(props: {
   );
 }
 
+const settingsCategories = new Set([
+  "settings-account",
+  "settings-preferences",
+  "settings-appearance",
+  "settings-captions",
+  "settings-connection",
+]);
+
 export function SettingsPage() {
+  const { hash, search } = useLocation();
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<string | null>(null);
   const backendChangeModal = useModal("settings-backend-change-confirmation");
@@ -176,101 +186,38 @@ export function SettingsPage() {
   >(null);
 
   useEffect(() => {
-    const hash = window.location.hash;
-    if (hash) {
-      const hashId = hash.substring(1); // Remove the # symbol
-      // Check if it's a valid settings category
-      const validCategories = [
-        "settings-account",
-        "settings-preferences",
-        "settings-appearance",
-        "settings-captions",
-        "settings-connection",
-      ];
-
-      // Map sub-section hashes to their parent categories
-      const subSectionToCategory: Record<string, string> = {
-        "source-order": "settings-preferences",
-      };
-
-      // Check if it's a sub-section hash
-      if (subSectionToCategory[hashId]) {
-        const categoryId = subSectionToCategory[hashId];
-        setSelectedCategory(categoryId);
-        // Wait for the section to render, then scroll
-        scrollToHash(hash, { delay: 100 });
-      } else if (validCategories.includes(hashId)) {
-        // It's a category hash
-        setSelectedCategory(hashId);
-        scrollToHash(hash);
-      } else {
-        // Try to find the element anyway (might be a sub-section)
-        const element = document.querySelector(hash);
-        if (element) {
-          // Find which category this element belongs to
-          const parentSection = element.closest('[id^="settings-"]');
-          if (parentSection) {
-            const categoryId = parentSection.id;
-            if (validCategories.includes(categoryId)) {
-              setSelectedCategory(categoryId);
-              scrollToHash(hash, { delay: 100 });
-            }
-          } else {
-            scrollToHash(hash);
-          }
-        }
-      }
+    // HashRouter keeps the route in window.location.hash; only the router's
+    // location.hash contains the section fragment in either router mode.
+    let anchorId: string | undefined;
+    try {
+      anchorId = decodeURIComponent(hash.slice(1));
+    } catch {
+      // A malformed fragment is not a settings anchor.
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
-  // Handle hash changes after initial load
-  useEffect(() => {
-    const handleHashChange = () => {
-      const hash = window.location.hash;
-      if (hash) {
-        const hashId = hash.substring(1);
-        const validCategories = [
-          "settings-account",
-          "settings-preferences",
-          "settings-appearance",
-          "settings-captions",
-          "settings-connection",
-        ];
-        const subSectionToCategory: Record<string, string> = {
-          "source-order": "settings-preferences",
-        };
+    const linkedCategory = new URLSearchParams(search).get("category");
+    let sectionId: string | undefined;
+    let categoryId: string | null = null;
+    if (anchorId === "source-order") {
+      categoryId = "settings-preferences";
+      sectionId = anchorId;
+    } else if (anchorId && settingsCategories.has(anchorId)) {
+      categoryId = anchorId;
+      sectionId = anchorId;
+    } else if (linkedCategory && settingsCategories.has(linkedCategory)) {
+      categoryId = linkedCategory;
+      sectionId = linkedCategory;
+    }
 
-        if (subSectionToCategory[hashId]) {
-          const categoryId = subSectionToCategory[hashId];
-          setSelectedCategory(categoryId);
-          scrollToHash(hash, { delay: 100 });
-        } else if (validCategories.includes(hashId)) {
-          setSelectedCategory(hashId);
-          scrollToHash(hash, { delay: 100 });
-        } else {
-          const element = document.querySelector(hash);
-          if (element) {
-            const parentSection = element.closest('[id^="settings-"]');
-            if (parentSection) {
-              const categoryId = parentSection.id;
-              if (validCategories.includes(categoryId)) {
-                setSelectedCategory(categoryId);
-                scrollToHash(hash, { delay: 100 });
-              }
-            } else {
-              scrollToHash(hash);
-            }
-          }
-        }
-      }
-    };
+    setSelectedCategory(categoryId);
+    if (!sectionId) return undefined;
 
-    window.addEventListener("hashchange", handleHashChange);
-    return () => {
-      window.removeEventListener("hashchange", handleHashChange);
-    };
-  }, []);
+    // Wait for the selected category to render before looking up its ID.
+    const scrollTimer = window.setTimeout(() => {
+      scrollToElement(document.getElementById(sectionId));
+    }, 100);
+    return () => window.clearTimeout(scrollTimer);
+  }, [hash, search]);
 
   const { t } = useTranslation();
   const activeTheme = useThemeStore((s) => s.theme);

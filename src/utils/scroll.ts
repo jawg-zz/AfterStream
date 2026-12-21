@@ -65,23 +65,3 @@ export function scrollToElement(
 
   scroll();
 }
-
-/**
- * Scrolls to an element by hash (useful for hash navigation)
- * @param hash - Hash string (with or without #)
- * @param options - Scroll options
- * @returns void (always returns, even if element not found)
- */
-export function scrollToHash(
-  hash: string,
-  options?: {
-    behavior?: ScrollBehavior;
-    block?: ScrollLogicalPosition;
-    inline?: ScrollLogicalPosition;
-    offset?: number;
-    delay?: number;
-  },
-): void {
-  const normalizedHash = hash.startsWith("#") ? hash : `#${hash}`;
-  scrollToElement(normalizedHash, options);
-}
