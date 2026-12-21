@@ -144,9 +144,6 @@ export default defineConfig(({ mode }) => {
             if (id.includes("react-dom")) {
               return "react-dom";
             }
-            if (id.includes("Icon.tsx")) {
-              return "Icons";
-            }
             const isCaptioningPackage = captioningPackages.some((packageName) =>
               id.includes(packageName),
             );
