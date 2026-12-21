@@ -126,6 +126,10 @@ function coerceUndefined(value: string | null | undefined): string | undefined {
 function getKeyValue(key: keyof Config): string | undefined {
   const windowValue = (window as any)?.__CONFIG__?.[`VITE_${key}`];
 
+  if (key === "TMDB_READ_API_KEY") {
+    return env[key]?.trim() || windowValue?.toString().trim() || undefined;
+  }
+
   return coerceUndefined(env[key]) ?? coerceUndefined(windowValue) ?? undefined;
 }
 
