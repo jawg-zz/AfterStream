@@ -39,10 +39,12 @@ import { MigrationUploadPage } from "@/pages/migration/MigrationUpload";
 import { OnboardingPage } from "@/pages/onboarding/Onboarding";
 import { OnboardingExtensionPage } from "@/pages/onboarding/OnboardingExtension";
 import { OnboardingProxyPage } from "@/pages/onboarding/OnboardingProxy";
+import { filmMediaId, films } from "@/pages/openCinema/films";
 import { PasPage } from "@/pages/Pas";
 import { RegisterPage } from "@/pages/Register";
 import { SupportPage } from "@/pages/Support";
 import { WatchHistory } from "@/pages/watchHistory/WatchHistory";
+import { conf } from "@/setup/config";
 import { Layout } from "@/setup/Layout";
 import { useHistoryListener } from "@/stores/history";
 import { useClearModalsOnNavigation } from "@/stores/interface/overlayStack";
@@ -63,6 +65,10 @@ function LegacyUrlView({ children }: { children: ReactElement }) {
   useEffect(() => {
     const url = location.pathname;
     if (!isLegacyUrl(url)) return;
+    if (!conf().TMDB_READ_API_KEY) {
+      navigate("/browse", { replace: true });
+      return;
+    }
     convertLegacyUrl(location.pathname).then((convertedUrl) => {
       navigate(convertedUrl ?? "/", { replace: true });
     });
@@ -70,6 +76,20 @@ function LegacyUrlView({ children }: { children: ReactElement }) {
 
   if (isLegacyUrl(location.pathname)) return null;
   return children;
+}
+
+function LegacyFilmLink() {
+  const { filmId } = useParams<{ filmId: string }>();
+  const { search } = useLocation();
+  const film = films.find((item) => item.id === filmId);
+  return film ? (
+    <Navigate
+      to={{ pathname: `/media/${filmMediaId(film)}`, search }}
+      replace
+    />
+  ) : (
+    <NotFoundPage />
+  );
 }
 
 function QuickSearch() {
@@ -107,6 +127,12 @@ function QueryView() {
 export const maintenanceTime = "March 31th 11:00 PM - 5:00 AM EST";
 
 function App() {
+  const hasTmdb = !!conf().TMDB_READ_API_KEY;
+  const moreContent = hasTmdb ? (
+    <MoreContent />
+  ) : (
+    <Navigate to="/discover" replace />
+  );
   useHistoryListener();
   useOnlineListener();
   useGlobalKeyboardEvents();
@@ -166,6 +192,8 @@ function App() {
           />
           <Route path="/browse/:query?" element={<HomePage />} />
           <Route path="/" element={<HomePage />} />
+          <Route path="/open-cinema/:filmId" element={<LegacyFilmLink />} />
+          <Route path="/open-cinema" element={<Navigate to="/" replace />} />
           <Route path="/register" element={<RegisterPage />} />
           <Route path="/login" element={<LoginPage />} />
           <Route path="/about" element={<AboutPage />} />
@@ -196,14 +224,19 @@ function App() {
           <Route path="/discover" element={<Discover />} />
           <Route
             path="/discover/more/:contentType/:mediaType"
-            element={<MoreContent />}
+            element={moreContent}
           />
           <Route
             path="/discover/more/:contentType/:id/:mediaType"
-            element={<MoreContent />}
+            element={moreContent}
           />
-          <Route path="/discover/more/:category" element={<MoreContent />} />
-          <Route path="/discover/all" element={<DiscoverMore />} />
+          <Route path="/discover/more/:category" element={moreContent} />
+          <Route
+            path="/discover/all"
+            element={
+              hasTmdb ? <DiscoverMore /> : <Navigate to="/discover" replace />
+            }
+          />
           {/* Bookmarks page */}
           <Route path="/bookmarks" element={<AllBookmarks />} />
           {/* Watch History page */}

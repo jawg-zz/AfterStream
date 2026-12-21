@@ -1,5 +1,7 @@
 import Fuse from "fuse.js";
 
+import { searchFilms } from "@/pages/openCinema/films";
+import { conf } from "@/setup/config";
 import { SimpleCache } from "@/utils/cache";
 import { MediaItem } from "@/utils/mediaTypes";
 
@@ -102,6 +104,8 @@ function rankTMDBResultsFuzzy(
 export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
   if (cache.has(query)) return cache.get(query) as MediaItem[];
   const { searchQuery } = query;
+  const localResults = searchFilms(searchQuery);
+  if (!conf().TMDB_READ_API_KEY) return localResults;
 
   // Check if query is a TMDB ID
   const tmdbMatch = searchQuery.match(tmdbIdPattern);
@@ -160,7 +164,7 @@ export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
     .map((result) => result.value);
 
   if (fulfilledResults.length === 0) {
-    return [];
+    return localResults;
   }
 
   const data = dedupeTMDBResults(fulfilledResults.flat());
@@ -174,7 +178,10 @@ export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
   const movieWithPosters = results.filter((movie) => movie.poster);
   const movieWithoutPosters = results.filter((movie) => !movie.poster);
 
-  const sortedresult = movieWithPosters.concat(movieWithoutPosters);
+  const sortedresult = localResults.concat(
+    movieWithPosters,
+    movieWithoutPosters,
+  );
 
   // cache results for 1 hour
   cache.set(query, sortedresult, 3600);

@@ -5,6 +5,7 @@ import { useNavigate } from "react-router-dom";
 
 import { Button } from "@/components/buttons/Button";
 import { WideContainer } from "@/components/layout/WideContainer";
+import { conf } from "@/setup/config";
 import { useDiscoverStore } from "@/stores/discover";
 import { useOverlayStack } from "@/stores/interface/overlayStack";
 import { useProgressStore } from "@/stores/progress";
@@ -13,10 +14,12 @@ import { MediaItem } from "@/utils/mediaTypes";
 import { DiscoverNavigation } from "./components/DiscoverNavigation";
 import type { FeaturedMedia } from "./components/FeaturedCarousel";
 import { LazyMediaCarousel } from "./components/LazyMediaCarousel";
+import { OpenFilmsRow } from "./components/OpenFilmsRow";
 import { PersonalRecommendationsCarousel } from "./components/PersonalRecommendationsCarousel";
 import { ScrollToTopButton } from "./components/ScrollToTopButton";
 
 export function DiscoverContent() {
+  const hasTmdb = !!conf().TMDB_READ_API_KEY;
   const { selectedCategory, setSelectedCategory } = useDiscoverStore();
   const navigate = useNavigate();
   const { showModal } = useOverlayStack();
@@ -289,17 +292,18 @@ export function DiscoverContent() {
       <WideContainer ultraWide classNames="!px-0">
         {/* Movies Tab */}
         <div style={{ display: isMoviesTab ? "block" : "none" }}>
-          {renderMoviesContent()}
+          {hasTmdb && renderMoviesContent()}
+          {isMoviesTab && <OpenFilmsRow />}
         </div>
 
         {/* TV Shows Tab */}
         <div style={{ display: isTVShowsTab ? "block" : "none" }}>
-          {renderTVShowsContent()}
+          {hasTmdb && renderTVShowsContent()}
         </div>
 
         {/* Editor Picks Tab */}
         <div style={{ display: isEditorPicksTab ? "block" : "none" }}>
-          {renderEditorPicksContent()}
+          {hasTmdb && renderEditorPicksContent()}
         </div>
       </WideContainer>
 
@@ -307,7 +311,7 @@ export function DiscoverContent() {
       <div
         className={classNames(
           "flex justify-center mt-8 mb-12",
-          isMoviesTab ? "block" : "hidden",
+          hasTmdb && isMoviesTab ? "block" : "hidden",
         )}
       >
         <Button theme="purple" onClick={() => navigate("/discover/all")}>

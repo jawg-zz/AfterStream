@@ -25,8 +25,10 @@ export function SettingsMenu({ id }: { id: string }) {
   const currentEmbedId = usePlayerStore(
     (s) => (s as any).embedId as string | null,
   );
+  const isOpenFilm = currentSourceId === "internet-archive";
   const sourceName = useMemo(() => {
     if (!currentSourceId) return "...";
+    if (currentSourceId === "internet-archive") return "Internet Archive";
     const source = getCachedMetadata().find(
       (src) => src.id === currentSourceId,
     );
@@ -73,6 +75,7 @@ export function SettingsMenu({ id }: { id: string }) {
           box
           onClick={() => router.navigate("/source")}
           rightText={sourceName}
+          disabled={isOpenFilm}
         >
           {t("player.menus.settings.sourceItem")}
           <span className="text-type-secondary text-sm">{sourceName}</span>

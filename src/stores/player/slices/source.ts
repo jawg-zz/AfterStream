@@ -2,6 +2,7 @@
 import { ScrapeMedia } from "@afterstream/providers";
 
 import { downloadCaption } from "@/backend/helpers/subs";
+import { findFilmByMediaId } from "@/pages/openCinema/films";
 import { MakeSlice } from "@/stores/player/slices/types";
 import {
   SourceQuality,
@@ -424,7 +425,7 @@ export const createSourceSlice: MakeSlice<SourceSlice> = (set, get) => ({
   },
   async addExternalSubtitles() {
     const store = get();
-    if (!store.meta) return;
+    if (!store.meta || findFilmByMediaId(store.meta.tmdbId)) return;
 
     set((s) => {
       s.isLoadingExternalSubtitles = true;

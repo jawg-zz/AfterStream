@@ -12,19 +12,19 @@ AfterStream is an *opinionated fork of P-Stream -> Sudo-Flix -> Movieweb, its ph
 
 **NOTE: To self-host, more setup is required. Check the [docs](https://AfterStream.github.io/docs/) to properly set up!!!!**
 
-### TMDB is optional for Open Cinema
+### Built-in films and optional TMDB
 
-Leave `VITE_TMDB_READ_API_KEY` unset or blank (including in `public/config.js`) to run
-**Open Cinema**. This limited catalog offers three complete Creative Commons
-Blender shorts: Big Buck Bunny, Elephants Dream, and Sintel. Search by title,
-genre, or year, then use **Watch** to open a shareable film page with a native
-video player. The browser streams each film directly from the Internet Archive;
-no TMDB key, account, proxy, or extension is required. Each film page links to
-the original project, source MP4, and license.
+AfterStream includes three complete Creative Commons Blender shorts: **Big Buck
+Bunny**, **Elephants Dream**, and **Sintel**. Find them under **Openly licensed
+films** in Discover’s Movies tab or search by title, genre, or year. The usual
+AfterStream player streams the MP4s directly from the Internet Archive and links
+to the original project and license. Film links are shareable and playback
+requires no TMDB token, account, proxy, or extension.
 
-Set `VITE_TMDB_READ_API_KEY` to a valid TMDB read access token at build time or in
-`public/config.js` to use the regular AfterStream app. Open Cinema does not
-provide TMDB search or access to the regular app's larger catalog.
+Leave `VITE_TMDB_READ_API_KEY` unset or blank to use the built-in catalog with
+the same AfterStream interface. Set it to a valid TMDB read access token at build
+time or in `public/config.js` to also enable the full TMDB discovery and search
+catalog.
 
 ## Links And Resources
 

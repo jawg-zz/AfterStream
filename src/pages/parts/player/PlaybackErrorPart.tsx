@@ -16,6 +16,7 @@ import { usePreferencesStore } from "@/stores/preferences";
 import { ErrorCardInModal } from "../errors/ErrorCard";
 
 export interface PlaybackErrorPartProps {
+  directSource?: boolean;
   onResume?: (startFromSourceId: string) => void;
   currentSourceId?: string | null;
 }
@@ -42,7 +43,7 @@ export function PlaybackErrorPart(props: PlaybackErrorPartProps) {
 
   // Mark the failed source/embed and handle UI when a playback error occurs
   useEffect(() => {
-    if (playbackError && currentSourceId) {
+    if (!props.directSource && playbackError && currentSourceId) {
       // Only mark source/embed as failed for fatal errors
       const isFatalError =
         playbackError.type === "hls"
@@ -82,6 +83,7 @@ export function PlaybackErrorPart(props: PlaybackErrorPartProps) {
       }
     }
   }, [
+    props.directSource,
     playbackError,
     currentSourceId,
     currentEmbedId,
@@ -125,7 +127,7 @@ export function PlaybackErrorPart(props: PlaybackErrorPartProps) {
         <IconPill icon={Icons.WAND}>{t("player.playbackError.badge")}</IconPill>
         <Title>{t("player.playbackError.title")}</Title>
         <Paragraph>
-          {enableAutoResumeOnPlaybackError
+          {enableAutoResumeOnPlaybackError && !props.directSource
             ? t("player.playbackError.autoResumeText")
             : t("player.playbackError.text")}
         </Paragraph>
@@ -142,14 +144,16 @@ export function PlaybackErrorPart(props: PlaybackErrorPartProps) {
                 {t("player.playbackError.resumeButton")}
               </Button>
             )}
-          <Button
-            onClick={handleOpenSourcePicker}
-            theme="purple"
-            padding="md:px-12 p-2.5"
-            className="mt-6"
-          >
-            {t("player.menus.sources.title")}
-          </Button>
+          {!props.directSource && (
+            <Button
+              onClick={handleOpenSourcePicker}
+              theme="purple"
+              padding="md:px-12 p-2.5"
+              className="mt-6"
+            >
+              {t("player.menus.sources.title")}
+            </Button>
+          )}
         </div>
         <div className="flex gap-3">
           <Button

@@ -13,6 +13,7 @@ import {
 } from "@/components/player/hooks/useSkipTime";
 import { PauseOverlay } from "@/components/player/overlays/PauseOverlay";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import type { Film } from "@/pages/openCinema/films";
 import { PlayerMeta, playerStatus } from "@/stores/player/slices/source";
 import { usePlayerStore } from "@/stores/player/store";
 import { usePreferencesStore } from "@/stores/preferences";
@@ -21,6 +22,7 @@ import { useWatchPartyStore } from "@/stores/watchParty";
 import { ScrapingPartInterruptButton, Tips } from "./ScrapingPart";
 
 export interface PlayerPartProps {
+  film?: Film;
   children?: ReactNode;
   backUrl: string;
   onLoad?: () => void;
@@ -29,6 +31,7 @@ export interface PlayerPartProps {
 
 export function PlayerPart(props: PlayerPartProps) {
   const { showTargets, showTouchTargets } = useShouldShowControls();
+  const { film } = props;
   const status = usePlayerStore((s) => s.status);
   const { isMobile } = useIsMobile();
   const manualSourceSelection = usePreferencesStore(
@@ -152,7 +155,29 @@ export function PlayerPart(props: PlayerPartProps) {
               </span>
             )}
 
-            <Player.InfoButton />
+            {film ? (
+              <span className="text-xs text-type-secondary">
+                <a
+                  href={film.projectUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  {film.credit}
+                </a>
+                {" · "}
+                <a
+                  href={film.licenseUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline"
+                >
+                  {film.license}
+                </a>
+              </span>
+            ) : (
+              <Player.InfoButton />
+            )}
 
             <Player.BookmarkButton />
           </div>
@@ -174,9 +199,11 @@ export function PlayerPart(props: PlayerPartProps) {
       </Player.TopControls>
 
       <Player.BottomControls show={showTargets}>
-        {status !== playerStatus.PLAYING && !manualSourceSelection && <Tips />}
+        {status !== playerStatus.PLAYING && !film && !manualSourceSelection && (
+          <Tips />
+        )}
         <div className="flex items-center justify-center space-x-3 h-full">
-          {status === playerStatus.SCRAPING ? (
+          {status === playerStatus.SCRAPING && !film ? (
             <ScrapingPartInterruptButton />
           ) : null}
           {status === playerStatus.PLAYING ? (

@@ -16,6 +16,8 @@ import { convertRunoutputToSource } from "@/components/player/utils/convertRunou
 import { useOverlayRouter } from "@/hooks/useOverlayRouter";
 import { ScrapingItems, ScrapingSegment } from "@/hooks/useProviderScrape";
 import { useQueryParam } from "@/hooks/useQueryParams";
+import { NotFoundPage } from "@/pages/errors/NotFoundPage";
+import { Film, filmMediaId, findFilmByMediaId } from "@/pages/openCinema/films";
 import { MetaPart } from "@/pages/parts/player/MetaPart";
 import { PlaybackErrorPart } from "@/pages/parts/player/PlaybackErrorPart";
 import { PlayerPart } from "@/pages/parts/player/PlayerPart";
@@ -23,6 +25,7 @@ import { ResumePart } from "@/pages/parts/player/ResumePart";
 import { ScrapeErrorPart } from "@/pages/parts/player/ScrapeErrorPart";
 import { ScrapingPart } from "@/pages/parts/player/ScrapingPart";
 import { SourceSelectPart } from "@/pages/parts/player/SourceSelectPart";
+import { conf } from "@/setup/config";
 import { useLastNonPlayerLink } from "@/stores/history";
 import { PlayerMeta, playerStatus } from "@/stores/player/slices/source";
 import { usePlayerStore } from "@/stores/player/store";
@@ -33,7 +36,7 @@ import { parseTimestamp } from "@/utils/timestamp";
 
 import { BlurEllipsis } from "./layouts/SubPageLayout";
 
-export function RealPlayerView() {
+export function RealPlayerView({ film }: { film?: Film } = {}) {
   const navigate = useNavigate();
   const params = useParams<{
     media: string;
@@ -62,7 +65,8 @@ export function RealPlayerView() {
     setStatus,
   } = usePlayer();
   const sourceId = usePlayerStore((s) => s.sourceId);
-  const { setPlayerMeta, scrapeMedia } = usePlayerMeta();
+  const { playerMeta, setDirectMeta, setPlayerMeta, scrapeMedia } =
+    usePlayerMeta();
   const backUrl = useLastNonPlayerLink();
   const manualSourceSelection = usePreferencesStore(
     (s) => s.manualSourceSelection,
@@ -162,8 +166,8 @@ export function RealPlayerView() {
 
   const handleMetaReceived = useCallback(
     (detailedMeta: DetailedMeta, episodeId?: string) => {
-      const playerMeta = setPlayerMeta(detailedMeta, episodeId);
-      if (playerMeta && shouldShowResumeScreen(playerMeta)) {
+      const resolvedMeta = setPlayerMeta(detailedMeta, episodeId);
+      if (resolvedMeta && shouldShowResumeScreen(resolvedMeta)) {
         setStatus(playerStatus.RESUME);
       }
     },
@@ -233,10 +237,54 @@ export function RealPlayerView() {
     ],
   );
 
+  useEffect(() => {
+    if (!film || status !== playerStatus.IDLE) return;
+    const meta: PlayerMeta = {
+      type: "movie",
+      tmdbId: filmMediaId(film),
+      title: film.title,
+      releaseYear: film.year,
+      poster: film.poster,
+      overview: film.description,
+    };
+    setDirectMeta(meta);
+    if (shouldShowResumeScreen(meta)) setStatus(playerStatus.RESUME);
+  }, [film, status, setDirectMeta, setStatus, shouldShowResumeScreen]);
+
+  useEffect(() => {
+    if (
+      !film ||
+      status !== playerStatus.SCRAPING ||
+      playerMeta?.tmdbId !== filmMediaId(film)
+    )
+      return;
+    const startAt = startAtParam
+      ? (parseTimestamp(startAtParam) ?? undefined)
+      : undefined;
+    playMedia(
+      {
+        type: "file",
+        qualities: { unknown: { type: "mp4", url: film.videoUrl } },
+      },
+      [],
+      "internet-archive",
+      shouldStartFromBeginning ? 0 : startAt,
+    );
+    setShouldStartFromBeginning(false);
+  }, [
+    film,
+    playerMeta,
+    playMedia,
+    setShouldStartFromBeginning,
+    shouldStartFromBeginning,
+    startAtParam,
+    status,
+  ]);
+
   return (
-    <PlayerPart backUrl={backUrl} onMetaChange={metaChange}>
+    <PlayerPart backUrl={backUrl} onMetaChange={metaChange} film={film}>
       {status !== playerStatus.PLAYING ? <BlurEllipsis /> : null}
-      {status === playerStatus.IDLE ? (
+      {status === playerStatus.IDLE && !film ? (
         <MetaPart onGetMeta={handleMetaReceived} />
       ) : null}
       {status === playerStatus.RESUME ? (
@@ -246,7 +294,7 @@ export function RealPlayerView() {
           onMetaChange={metaChange}
         />
       ) : null}
-      {status === playerStatus.SCRAPING && scrapeMedia ? (
+      {status === playerStatus.SCRAPING && scrapeMedia && !film ? (
         manualSourceSelection ? (
           <SourceSelectPart media={scrapeMedia} />
         ) : (
@@ -275,7 +323,8 @@ export function RealPlayerView() {
       ) : null}
       {status === playerStatus.PLAYBACK_ERROR ? (
         <PlaybackErrorPart
-          onResume={handleResumeScraping}
+          directSource={!!film}
+          onResume={film ? undefined : handleResumeScraping}
           currentSourceId={sourceId}
         />
       ) : null}
@@ -283,7 +332,7 @@ export function RealPlayerView() {
   );
 }
 
-export function PlayerView() {
+function ProviderPlayerView() {
   const loc = useLocation();
   const { loading, error, value } = useAsync(() => {
     return needsOnboarding();
@@ -302,6 +351,16 @@ export function PlayerView() {
       />
     );
   return <RealPlayerView />;
+}
+
+export function PlayerView() {
+  const { media, season, episode } = useParams();
+  const film = !season && !episode ? findFilmByMediaId(media) : undefined;
+  if (film) return <RealPlayerView key={film.id} film={film} />;
+  if (!conf().TMDB_READ_API_KEY || media?.startsWith("open-film-")) {
+    return <NotFoundPage />;
+  }
+  return <ProviderPlayerView />;
 }
 
 export default PlayerView;

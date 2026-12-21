@@ -10,6 +10,7 @@ import {
 import { TMDBContentTypes } from "@/backend/metadata/types/tmdb";
 import { useShouldShowControls } from "@/components/player/hooks/useShouldShowControls";
 import { useIsMobile } from "@/hooks/useIsMobile";
+import { findFilmByMediaId } from "@/pages/openCinema/films";
 import { playerStatus } from "@/stores/player/slices/source";
 import { usePlayerStore } from "@/stores/player/store";
 import { usePreferencesStore } from "@/stores/preferences";
@@ -47,7 +48,11 @@ export function PauseOverlay() {
   useEffect(() => {
     let mounted = true;
     const fetchLogo = async () => {
-      if (!meta?.tmdbId || !enableImageLogos) {
+      if (
+        !meta?.tmdbId ||
+        !enableImageLogos ||
+        findFilmByMediaId(meta.tmdbId)
+      ) {
         setLogoUrl(null);
         return;
       }
@@ -71,8 +76,9 @@ export function PauseOverlay() {
   useEffect(() => {
     let mounted = true;
     const fetchDetails = async () => {
-      if (!meta?.tmdbId) {
-        setDetails({ voteAverage: null, genres: [] });
+      const film = findFilmByMediaId(meta?.tmdbId);
+      if (!meta?.tmdbId || film) {
+        setDetails({ voteAverage: null, genres: film ? [film.genre] : [] });
         return;
       }
       try {

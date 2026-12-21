@@ -1,5 +1,6 @@
 import slugify from "slugify";
 
+import { findFilmByMediaId, searchFilms } from "@/pages/openCinema/films";
 import { conf } from "@/setup/config";
 import { useLanguageStore } from "@/stores/language";
 import { usePreferencesStore } from "@/stores/preferences";
@@ -144,6 +145,7 @@ export function TMDBMediaToId(media: MWMediaMeta): string {
 }
 
 export function mediaItemToId(media: MediaItem): string {
+  if (findFilmByMediaId(media.id)) return media.id;
   return TMDBIdToUrlId(
     mediaItemTypeToMediaType(media.type),
     media.id,
@@ -337,8 +339,11 @@ export async function searchTVShows(
 export async function generateQuickSearchMediaUrl(
   query: string,
 ): Promise<string | undefined> {
+  const [localResult] = searchFilms(query);
+  const localUrl = localResult ? `/media/${localResult.id}` : undefined;
+  if (!conf().TMDB_READ_API_KEY) return localUrl;
   const data = await multiSearch(query);
-  if (data.length === 0) return undefined;
+  if (data.length === 0) return localUrl;
   const result = data[0];
   const title =
     result.media_type === TMDBContentTypes.MOVIE ? result.title : result.name;

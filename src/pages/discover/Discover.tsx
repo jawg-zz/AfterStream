@@ -1,5 +1,6 @@
 import { Helmet } from "react-helmet-async";
 
+import { conf } from "@/setup/config";
 import { useOverlayStack } from "@/stores/interface/overlayStack";
 
 import { SubPageLayout } from "../layouts/SubPageLayout";
@@ -32,10 +33,11 @@ export function Discover() {
 
       <PageTitle subpage k="global.pages.discover" />
 
-      <div className="!mt-[-170px]">
-        {/* Featured Carousel */}
-        <FeaturedCarousel onShowDetails={handleShowDetails} />
-      </div>
+      {conf().TMDB_READ_API_KEY && (
+        <div className="!mt-[-170px]">
+          <FeaturedCarousel onShowDetails={handleShowDetails} />
+        </div>
+      )}
 
       {/* Main Content */}
       <div className="relative z-20 px-4 md:px-10">

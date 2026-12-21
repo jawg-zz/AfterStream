@@ -9,6 +9,7 @@ import { mediaItemToId } from "@/backend/metadata/tmdb";
 import { DotList } from "@/components/text/DotList";
 import { Flare } from "@/components/utils/Flare";
 import { useSearchQuery } from "@/hooks/useSearchQuery";
+import { findFilmByMediaId } from "@/pages/openCinema/films";
 import { useOverlayStack } from "@/stores/interface/overlayStack";
 import { usePreferencesStore } from "@/stores/preferences";
 import { MediaItem } from "@/utils/mediaTypes";
@@ -294,7 +295,7 @@ function MediaCardContent({
                 <DotList className="text-xs" content={dotListContent} />
               </div>
 
-              {!closable && (
+              {!closable && onShowDetails && (
                 <div className="absolute bottom-0 translate-y-1 right-1">
                   <button
                     className="media-more-button p-2"
@@ -340,6 +341,7 @@ function MediaCardContent({
 
 export function MediaCard(props: MediaCardProps) {
   const { media, onShowDetails, forceSkeleton } = props;
+  const isOpenFilm = !!findFilmByMediaId(media.id);
   const { showModal } = useOverlayStack();
   const enableDetailsModal = usePreferencesStore(
     (state) => state.enableDetailsModal,
@@ -379,13 +381,14 @@ export function MediaCard(props: MediaCardProps) {
   }, [media, showModal, onShowDetails]);
 
   const handleCardClick = (e: React.MouseEvent) => {
-    if (enableDetailsModal && canLink) {
+    if (!isOpenFilm && enableDetailsModal && canLink) {
       e.preventDefault();
       handleShowDetails();
     }
   };
 
   const handleCardContextMenu = (e: React.MouseEvent) => {
+    if (isOpenFilm) return;
     e.preventDefault();
     handleShowDetails();
   };
@@ -393,7 +396,7 @@ export function MediaCard(props: MediaCardProps) {
   const content = (
     <MediaCardContent
       {...props}
-      onShowDetails={handleShowDetails}
+      onShowDetails={isOpenFilm ? undefined : handleShowDetails}
       forceSkeleton={forceSkeleton}
     />
   );

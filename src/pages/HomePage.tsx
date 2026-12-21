@@ -9,6 +9,7 @@ import { useRandomTranslation } from "@/hooks/useRandomTranslation";
 import { useSearchQuery } from "@/hooks/useSearchQuery";
 import { FeaturedCarousel } from "@/pages/discover/components/FeaturedCarousel";
 import type { FeaturedMedia } from "@/pages/discover/components/FeaturedCarousel";
+import { OpenFilmsRow } from "@/pages/discover/components/OpenFilmsRow";
 import DiscoverContent from "@/pages/discover/discoverContent";
 import { HomeLayout } from "@/pages/layouts/HomeLayout";
 import { BookmarksCarousel } from "@/pages/parts/home/BookmarksCarousel";
@@ -64,7 +65,9 @@ export function HomePage() {
   const [showWatching, setShowWatching] = useState(false);
   const { showModal } = useOverlayStack();
   const enableDiscover = usePreferencesStore((state) => state.enableDiscover);
-  const enableFeatured = usePreferencesStore((state) => state.enableFeatured);
+  const enableFeatured =
+    usePreferencesStore((state) => state.enableFeatured) &&
+    !!conf().TMDB_READ_API_KEY;
   const carouselRefs = useRef<{ [key: string]: HTMLDivElement | null }>({});
   const enableCarouselView = usePreferencesStore(
     (state) => state.enableCarouselView,
@@ -218,6 +221,9 @@ export function HomePage() {
         {/* there... perfect. */}
 
         {/* Discover section or discover button */}
+        {!search && (!enableDiscover || enableLowPerformanceMode) && (
+          <OpenFilmsRow />
+        )}
         {enableDiscover && !search && !enableLowPerformanceMode ? (
           <DiscoverContent />
         ) : (
