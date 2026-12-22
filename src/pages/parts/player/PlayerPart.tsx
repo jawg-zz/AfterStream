@@ -23,6 +23,7 @@ import { ScrapingPartInterruptButton, Tips } from "./ScrapingPart";
 
 export interface PlayerPartProps {
   film?: Film;
+  elementumPicker?: boolean;
   children?: ReactNode;
   backUrl: string;
   onLoad?: () => void;
@@ -199,11 +200,16 @@ export function PlayerPart(props: PlayerPartProps) {
       </Player.TopControls>
 
       <Player.BottomControls show={showTargets}>
-        {status !== playerStatus.PLAYING && !film && !manualSourceSelection && (
+        {status !== playerStatus.PLAYING &&
+        !film &&
+        !manualSourceSelection &&
+        !props.elementumPicker ? (
           <Tips />
-        )}
+        ) : null}
         <div className="flex items-center justify-center space-x-3 h-full">
-          {status === playerStatus.SCRAPING && !film ? (
+          {status === playerStatus.SCRAPING &&
+          !film &&
+          !props.elementumPicker ? (
             <ScrapingPartInterruptButton />
           ) : null}
           {status === playerStatus.PLAYING ? (

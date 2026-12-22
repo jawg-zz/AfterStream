@@ -293,7 +293,12 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
   return (
     <>
       <ElementumPlaybackAgent />
-      <PlayerPart backUrl={backUrl} onMetaChange={metaChange} film={film}>
+      <PlayerPart
+        backUrl={backUrl}
+        onMetaChange={metaChange}
+        film={film}
+        elementumPicker={elementumPickerAvailable && !manualSourceSelection}
+      >
         {status !== playerStatus.PLAYING ? <BlurEllipsis /> : null}
         {status === playerStatus.IDLE && !film ? (
           <MetaPart onGetMeta={handleMetaReceived} />
