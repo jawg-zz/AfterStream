@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { useAsync } from "react-use";
 
+import { getElementumMediaRef } from "@/backend/elementum/media";
 import { getElementumConfig } from "@/backend/elementum/metadata";
 import { DetailedMeta } from "@/backend/metadata/getmeta";
 import { ElementumPlaybackAgent } from "@/components/player/elementum/ElementumPlaybackAgent";
@@ -73,11 +74,15 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
   const manualSourceSelection = usePreferencesStore(
     (s) => s.manualSourceSelection,
   );
+  const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
+  const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
+  const elementumReady = elementumEnabled && elementumUrl.trim().length > 0;
   const setLastSuccessfulSource = usePreferencesStore(
     (s) => s.setLastSuccessfulSource,
   );
   const router = useOverlayRouter("settings");
   const openedWatchPartyRef = useRef<boolean>(false);
+  const autoOpenedElementumRef = useRef<string | null>(null);
   const progressItems = useProgressStore((s) => s.items);
 
   // Reset last successful source when leaving the player
@@ -210,6 +215,31 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
       }
     }
   }, [storeResumeFromSourceId, resumeFromSourceId, status]);
+
+  // When Elementum is enabled, open its stream picker as soon as the player
+  // has metadata, instead of making the user pass through a provider error.
+  useEffect(() => {
+    if (!elementumReady || manualSourceSelection) return;
+    if (status !== playerStatus.SCRAPING || !playerMeta) return;
+    if (!getElementumMediaRef(playerMeta)) return;
+    const key = [
+      playerMeta.type,
+      playerMeta.tmdbId,
+      playerMeta.season?.number ?? "",
+      playerMeta.episode?.number ?? "",
+    ].join(":");
+    if (autoOpenedElementumRef.current === key) return;
+    autoOpenedElementumRef.current = key;
+    router.open("/source/elementum");
+  }, [elementumReady, manualSourceSelection, playerMeta, router, status]);
+
+  useEffect(() => {
+    if (status !== playerStatus.PLAYING || !autoOpenedElementumRef.current) {
+      return;
+    }
+    autoOpenedElementumRef.current = null;
+    router.close();
+  }, [router, status]);
 
   const playAfterScrape = useCallback(
     (out: RunOutput | null) => {

@@ -360,7 +360,14 @@ export function ElementumSourceView(props: {
       <Menu.BackLink onClick={() => handleBack()}>
         {t("player.menus.sources.elementum")}
       </Menu.BackLink>
-      <Menu.Section className="pb-4">{content}</Menu.Section>
+      <Menu.Section className="pb-4">
+        {!activeStream && streams && streams.length > 0 ? (
+          <p className="text-xs opacity-60 px-1 pb-2">
+            {t("player.menus.elementum.pickHint")}
+          </p>
+        ) : null}
+        {content}
+      </Menu.Section>
     </>
   );
 }

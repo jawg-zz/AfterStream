@@ -913,7 +913,8 @@
         "startFailed": "Could not start playback: {{message}}",
         "seeds": "{{seeds}} seeds",
         "stopped": "Playback was stopped",
-        "unknownError": "Elementum could not play this torrent"
+        "unknownError": "Elementum could not play this torrent",
+        "pickHint": "Choose a torrent to play. MP4/H.264 releases work best in the browser."
       }
     },
     "metadata": {
