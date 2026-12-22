@@ -8,6 +8,7 @@ import {
 } from "react-router-dom";
 import { useAsync } from "react-use";
 
+import { getElementumConfig } from "@/backend/elementum/metadata";
 import { DetailedMeta } from "@/backend/metadata/getmeta";
 import { ElementumPlaybackAgent } from "@/components/player/elementum/ElementumPlaybackAgent";
 import { usePlayer } from "@/components/player/hooks/usePlayer";
@@ -361,7 +362,11 @@ export function PlayerView() {
   const { media, season, episode } = useParams();
   const film = !season && !episode ? findFilmByMediaId(media) : undefined;
   if (film) return <RealPlayerView key={film.id} film={film} />;
-  if (!conf().TMDB_READ_API_KEY || media?.startsWith("open-film-")) {
+  const hasElementumMetadata = Boolean(getElementumConfig());
+  if (
+    (!conf().TMDB_READ_API_KEY && !hasElementumMetadata) ||
+    media?.startsWith("open-film-")
+  ) {
     return <NotFoundPage />;
   }
   return <ProviderPlayerView />;
