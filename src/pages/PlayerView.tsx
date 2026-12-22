@@ -21,6 +21,7 @@ import { ScrapingItems, ScrapingSegment } from "@/hooks/useProviderScrape";
 import { useQueryParam } from "@/hooks/useQueryParams";
 import { NotFoundPage } from "@/pages/errors/NotFoundPage";
 import { Film, filmMediaId, findFilmByMediaId } from "@/pages/openCinema/films";
+import { ElementumPickerPart } from "@/pages/parts/player/ElementumPickerPart";
 import { MetaPart } from "@/pages/parts/player/MetaPart";
 import { PlaybackErrorPart } from "@/pages/parts/player/PlaybackErrorPart";
 import { PlayerPart } from "@/pages/parts/player/PlayerPart";
@@ -77,12 +78,13 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
   const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
   const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
   const elementumReady = elementumEnabled && elementumUrl.trim().length > 0;
+  const elementumPickerAvailable =
+    elementumReady && Boolean(getElementumMediaRef(playerMeta));
   const setLastSuccessfulSource = usePreferencesStore(
     (s) => s.setLastSuccessfulSource,
   );
   const router = useOverlayRouter("settings");
   const openedWatchPartyRef = useRef<boolean>(false);
-  const autoOpenedElementumRef = useRef<string | null>(null);
   const progressItems = useProgressStore((s) => s.items);
 
   // Reset last successful source when leaving the player
@@ -216,31 +218,6 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
     }
   }, [storeResumeFromSourceId, resumeFromSourceId, status]);
 
-  // When Elementum is enabled, open its stream picker as soon as the player
-  // has metadata, instead of making the user pass through a provider error.
-  useEffect(() => {
-    if (!elementumReady || manualSourceSelection) return;
-    if (status !== playerStatus.SCRAPING || !playerMeta) return;
-    if (!getElementumMediaRef(playerMeta)) return;
-    const key = [
-      playerMeta.type,
-      playerMeta.tmdbId,
-      playerMeta.season?.number ?? "",
-      playerMeta.episode?.number ?? "",
-    ].join(":");
-    if (autoOpenedElementumRef.current === key) return;
-    autoOpenedElementumRef.current = key;
-    router.open("/source/elementum");
-  }, [elementumReady, manualSourceSelection, playerMeta, router, status]);
-
-  useEffect(() => {
-    if (status !== playerStatus.PLAYING || !autoOpenedElementumRef.current) {
-      return;
-    }
-    autoOpenedElementumRef.current = null;
-    router.close();
-  }, [router, status]);
-
   const playAfterScrape = useCallback(
     (out: RunOutput | null) => {
       if (!out) return;
@@ -331,6 +308,8 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
         {status === playerStatus.SCRAPING && scrapeMedia && !film ? (
           manualSourceSelection ? (
             <SourceSelectPart media={scrapeMedia} />
+          ) : elementumPickerAvailable ? (
+            <ElementumPickerPart />
           ) : (
             <ScrapingPart
               key={`scraping-${resumeFromSourceId || storeResumeFromSourceId || "default"}`}
