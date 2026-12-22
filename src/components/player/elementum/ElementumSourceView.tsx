@@ -25,6 +25,8 @@ import {
   getElementumMediaKey,
   getElementumMediaRef,
 } from "@/backend/elementum/media";
+import { Button } from "@/components/buttons/Button";
+import { Icons } from "@/components/Icon";
 import { Loading } from "@/components/layout/Loading";
 import { usePlayer } from "@/components/player/hooks/usePlayer";
 import { Menu } from "@/components/player/internals/ContextMenu";
@@ -78,6 +80,8 @@ function isSameStream(a: ElementumStream, b: ElementumStream) {
   );
 }
 
+type ElementumSortMode = "best" | "seeds" | "size";
+
 interface ElementumProgressState {
   state: string;
   bufferProgress: number;
@@ -107,6 +111,7 @@ export function ElementumSourceView(props: {
 
   const [streams, setStreams] = useState<ElementumStream[] | null>(null);
   const [onlyBrowserFriendly, setOnlyBrowserFriendly] = useState(false);
+  const [sortMode, setSortMode] = useState<ElementumSortMode>("best");
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeStream, setActiveStream] = useState<ElementumStream | null>(
@@ -134,6 +139,36 @@ export function ElementumSourceView(props: {
     [onlyBrowserFriendly, streams],
   );
 
+  const sortedStreams = useMemo(() => {
+    const list = [...visibleStreams];
+    if (sortMode === "seeds") {
+      list.sort((a, b) => b.seeds - a.seeds);
+    } else if (sortMode === "size") {
+      list.sort(
+        (a, b) =>
+          (a.size_bytes ?? Number.MAX_SAFE_INTEGER) -
+          (b.size_bytes ?? Number.MAX_SAFE_INTEGER),
+      );
+    }
+    return list;
+  }, [sortMode, visibleStreams]);
+
+  const readyCount = useMemo(
+    () =>
+      (streams ?? []).filter(
+        (stream) => getElementumStreamCompatibility(stream).browserFriendly,
+      ).length,
+    [streams],
+  );
+
+  const primaryStream = useMemo(
+    () =>
+      visibleStreams.find(
+        (stream) => getElementumStreamCompatibility(stream).browserFriendly,
+      ) ?? null,
+    [visibleStreams],
+  );
+
   const stopPendingSession = useCallback(() => {
     runIdRef.current += 1;
     fallbackQueueRef.current = [];
@@ -159,6 +194,7 @@ export function ElementumSourceView(props: {
     setActiveStream(null);
     setProgress(null);
     setOnlyBrowserFriendly(false);
+    setSortMode("best");
     fallbackQueueRef.current = [];
     if (!mediaRef) return undefined;
     if (!config.url) {
@@ -393,16 +429,24 @@ export function ElementumSourceView(props: {
 
   const handleSelectStream = useCallback(
     (stream: ElementumStream) => {
-      const index = visibleStreams.findIndex((candidate) =>
+      const index = sortedStreams.findIndex((candidate) =>
         isSameStream(candidate, stream),
       );
       fallbackQueueRef.current = (
-        index >= 0 ? visibleStreams.slice(index + 1) : []
+        index >= 0 ? sortedStreams.slice(index + 1) : []
       ).slice(0, 3);
       startStream(stream);
     },
-    [startStream, visibleStreams],
+    [sortedStreams, startStream],
   );
+
+  function cancelActive() {
+    stopPendingSession();
+    setActiveStream(null);
+    setProgress(null);
+    setFiles(null);
+    setStartError(null);
+  }
 
   function handleBack() {
     stopPendingSession();
@@ -463,6 +507,25 @@ export function ElementumSourceView(props: {
                     progress: Math.round(progress.bufferProgress ?? 0),
                   })
                 : t("player.menus.elementum.starting");
+      const progressPercent =
+        progress?.state === "transcoding"
+          ? (progress.gatewayProgress ?? 0)
+          : progress?.state === "buffering"
+            ? (progress.bufferProgress ?? 0)
+            : 0;
+      const gatewayMode = progress?.gatewayMode ?? "";
+      const gatewayLabels: string[] = [];
+      if (gatewayMode) {
+        if (gatewayMode.includes("remux")) {
+          gatewayLabels.push(t("player.menus.elementum.gatewayModeRemux"));
+        }
+        if (gatewayMode.includes("transcode")) {
+          gatewayLabels.push(t("player.menus.elementum.gatewayModeVideo"));
+        }
+        if (gatewayMode.includes("aac")) {
+          gatewayLabels.push(t("player.menus.elementum.gatewayModeAudio"));
+        }
+      }
       content = (
         <Menu.TextDisplay noIcon>
           <div className="flex flex-col items-center gap-2">
@@ -471,6 +534,14 @@ export function ElementumSourceView(props: {
             <p className="text-xs opacity-70 max-w-[16rem] line-clamp-2">
               {activeStream.name}
             </p>
+            <div className="w-52 h-1.5 rounded-full bg-video-context-light/15 overflow-hidden">
+              <div
+                className="h-full rounded-full bg-buttons-purple transition-[width] duration-500"
+                style={{
+                  width: `${Math.min(100, Math.max(0, progressPercent))}%`,
+                }}
+              />
+            </div>
             {progress ? (
               <p className="text-xs opacity-60">
                 {t("player.menus.elementum.peerStatus", {
@@ -479,27 +550,41 @@ export function ElementumSourceView(props: {
                 })}
               </p>
             ) : null}
-            {progress?.state === "transcoding" && progress.gatewayMode ? (
-              <p className="text-[11px] opacity-50">
-                {t("player.menus.elementum.transcodingMode", {
-                  mode: progress.gatewayMode,
-                })}
+            {gatewayLabels.length > 0 ? (
+              <p className="text-[11px] opacity-60">
+                {gatewayLabels.join(" · ")}
               </p>
             ) : null}
+            {progress?.state === "transcoding" ? (
+              <p className="max-w-[17rem] text-center text-[11px] opacity-40">
+                {t("player.menus.elementum.gatewayHint")}
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={cancelActive}
+              className="mt-2 text-xs underline opacity-60 hover:opacity-100"
+            >
+              {t("player.menus.elementum.cancel")}
+            </button>
           </div>
         </Menu.TextDisplay>
       );
     }
   } else if (loading) {
     content = (
-      <Menu.TextDisplay noIcon>
-        <div className="flex flex-col items-center gap-3">
-          <Loading />
-          <p className="text-sm opacity-70">
-            {t("player.menus.elementum.searching")}
-          </p>
-        </div>
-      </Menu.TextDisplay>
+      <div className="px-1 py-2">
+        <p className="pb-4 text-center text-sm opacity-70">
+          {t("player.menus.elementum.searching")}
+        </p>
+        {[0, 1, 2, 3].map((index) => (
+          <div key={index} className="animate-pulse py-2">
+            <div className="mb-2 h-3.5 w-4/5 rounded bg-video-context-light/15" />
+            <div className="mb-1.5 h-2.5 w-1/2 rounded bg-video-context-light/10" />
+            <div className="h-2 w-1/3 rounded bg-video-context-light/10" />
+          </div>
+        ))}
+      </div>
     );
   } else if (loadError) {
     content = (
@@ -541,7 +626,7 @@ export function ElementumSourceView(props: {
             {t("player.menus.elementum.startFailed", { message: startError })}
           </p>
         ) : null}
-        {visibleStreams.map((stream) => {
+        {sortedStreams.map((stream) => {
           const compatibility = getElementumStreamCompatibility(stream);
           return (
             <SelectableLink
@@ -597,7 +682,7 @@ export function ElementumSourceView(props: {
       <Menu.Section className="pb-4">
         {!activeStream && streams && streams.length > 0 ? (
           <>
-            <div className="flex items-center justify-between gap-2 pb-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 pb-2 text-xs">
               <button
                 type="button"
                 onClick={() => setOnlyBrowserFriendly((value) => !value)}
@@ -607,17 +692,54 @@ export function ElementumSourceView(props: {
                   ? t("player.menus.elementum.filterOn")
                   : t("player.menus.elementum.filterOff")}
               </button>
+              <button
+                type="button"
+                onClick={() =>
+                  setSortMode((mode) =>
+                    mode === "best"
+                      ? "seeds"
+                      : mode === "seeds"
+                        ? "size"
+                        : "best",
+                  )
+                }
+                className="tabbable rounded bg-video-context-light/10 px-2 py-1 text-left text-video-context-type-main hover:bg-video-context-light/20"
+              >
+                {t(`player.menus.elementum.sort.${sortMode}`)}
+              </button>
               {webUiUrl ? (
                 <a
                   href={webUiUrl}
                   target="_blank"
                   rel="noreferrer"
-                  className="underline opacity-60 hover:opacity-100"
+                  className="ml-auto underline opacity-60 hover:opacity-100"
                 >
                   {t("player.menus.elementum.openWebUi")}
                 </a>
               ) : null}
             </div>
+            <p className="px-1 pb-2 text-[11px] opacity-50">
+              {t("player.menus.elementum.streamCount", {
+                visible: sortedStreams.length,
+                total: streams.length,
+                ready: readyCount,
+              })}
+            </p>
+            {primaryStream ? (
+              <>
+                <Button
+                  theme="purple"
+                  icon={Icons.PLAY}
+                  onClick={() => handleSelectStream(primaryStream)}
+                  className="mb-1 w-full"
+                >
+                  {t("player.menus.elementum.playBest")}
+                </Button>
+                <p className="mb-3 px-1 text-[11px] opacity-50 line-clamp-1">
+                  {primaryStream.name}
+                </p>
+              </>
+            ) : null}
             <p className="text-xs opacity-60 px-1 pb-2">
               {t("player.menus.elementum.pickHint")}
             </p>

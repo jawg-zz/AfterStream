@@ -1,20 +1,19 @@
 import { registerSW } from "virtual:pwa-register";
 
-const intervalMS = 60 * 60 * 1000;
+const intervalMS = 5 * 60 * 1000;
 
 registerSW({
   immediate: true,
   onRegisteredSW(swUrl, r) {
     if (!r) return;
-    setInterval(async () => {
-      if (!(!r.installing && navigator)) return;
 
+    const checkForUpdate = async () => {
+      if (!(!r.installing && navigator)) return;
       if ("connection" in navigator && !navigator.onLine) return;
 
       const resp = await fetch(swUrl, {
         cache: "no-store",
         headers: {
-          cache: "no-store",
           "cache-control": "no-cache",
         },
       });
@@ -22,6 +21,13 @@ registerSW({
       if (resp?.status === 200) {
         await r.update();
       }
-    }, intervalMS);
+    };
+
+    setInterval(checkForUpdate, intervalMS);
+    window.addEventListener("focus", checkForUpdate);
+    window.addEventListener("online", checkForUpdate);
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") checkForUpdate();
+    });
   },
 });

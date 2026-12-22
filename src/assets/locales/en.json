@@ -925,7 +925,19 @@
         "noBrowserFriendlyText": "Turn off the browser-friendly filter to see all torrents.",
         "transcoding": "Preparing browser stream… {{progress}}%",
         "transcodingMode": "Converting with gateway ({{mode}})",
-        "gatewayFailed": "Stream conversion failed: {{message}}"
+        "gatewayFailed": "Stream conversion failed: {{message}}",
+        "playBest": "Play best match",
+        "cancel": "Cancel",
+        "streamCount": "{{visible}} of {{total}} streams · {{ready}} browser-ready",
+        "gatewayModeRemux": "Remuxing container — no video re-encode",
+        "gatewayModeVideo": "Converting video to H.264",
+        "gatewayModeAudio": "Converting audio to AAC",
+        "gatewayHint": "Large files can take a few minutes to prepare.",
+        "sort": {
+          "best": "Sort: Best match",
+          "seeds": "Sort: Most seeds",
+          "size": "Sort: Smallest file"
+        }
       }
     },
     "metadata": {
