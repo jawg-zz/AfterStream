@@ -641,15 +641,13 @@ export function ElementumSourceView(props: {
               }
             >
               <span className="flex flex-col py-1 pr-2">
-                <span className="flex items-start gap-2">
-                  <span className="min-w-0 flex-1 text-sm line-clamp-2 break-all">
-                    {stream.name}
+                {compatibility.browserFriendly ? (
+                  <span className="mb-1 text-[10px] font-bold uppercase tracking-wide text-green-400">
+                    {t("player.menus.elementum.browserReady")}
                   </span>
-                  {compatibility.browserFriendly ? (
-                    <span className="shrink-0 text-[10px] font-bold uppercase tracking-wide text-green-400 whitespace-nowrap">
-                      {t("player.menus.elementum.browserReady")}
-                    </span>
-                  ) : null}
+                ) : null}
+                <span className="text-sm line-clamp-2 break-words">
+                  {stream.name}
                 </span>
                 <span className="text-xs opacity-60">
                   {formatStreamMeta(stream)}
