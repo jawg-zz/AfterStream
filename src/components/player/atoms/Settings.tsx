@@ -9,6 +9,7 @@ import {
   EmbedSelectionView,
   SourceSelectionView,
 } from "@/components/player/atoms/settings/SourceSelectingView";
+import { ElementumSourceView } from "@/components/player/elementum/ElementumSourceView";
 import { VideoPlayerButton } from "@/components/player/internals/Button";
 import { Menu } from "@/components/player/internals/ContextMenu";
 import { useOverlayRouter } from "@/hooks/useOverlayRouter";
@@ -135,6 +136,14 @@ function SettingsOverlay({ id }: { id: string }) {
         <OverlayPage id={id} path="/source/embeds" width={343} height={496}>
           <Menu.CardWithScrollable>
             <EmbedSelectionView id={id} sourceId={chosenSourceId} />
+          </Menu.CardWithScrollable>
+        </OverlayPage>
+        <OverlayPage id={id} path="/source/elementum" width={343} height={496}>
+          <Menu.CardWithScrollable>
+            <ElementumSourceView
+              onBack={() => router.navigate("/source")}
+              onPlayed={() => router.close()}
+            />
           </Menu.CardWithScrollable>
         </OverlayPage>
         <OverlayPage id={id} path="/playback" width={343} height={330}>

@@ -12,6 +12,7 @@ import { IconPill } from "@/components/layout/IconPill";
 import { useModal } from "@/components/overlays/Modal";
 import { Paragraph } from "@/components/text/Paragraph";
 import { Title } from "@/components/text/Title";
+import { useOverlayRouter } from "@/hooks/useOverlayRouter";
 import { ScrapingItems, ScrapingSegment } from "@/hooks/useProviderScrape";
 import { ErrorContainer, ErrorLayout } from "@/pages/layouts/ErrorLayout";
 import { conf } from "@/setup/config";
@@ -37,6 +38,10 @@ export function ScrapeErrorPart(props: ScrapeErrorPartProps) {
     useState<ExtensionStatus>("unknown");
   const setOnboardingCompleted = useOnboardingStore((s) => s.setCompleted);
   const febboxKey = usePreferencesStore((s) => s.febboxKey);
+  const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
+  const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
+  const showElementum = elementumEnabled && elementumUrl.trim().length > 0;
+  const settingsRouter = useOverlayRouter("settings");
 
   const error = useMemo(() => {
     const data = props.data;
@@ -134,6 +139,16 @@ export function ScrapeErrorPart(props: ScrapeErrorPartProps) {
           >
             {t("player.scraping.notFound.detailsButton")}
           </Button>
+          {showElementum ? (
+            <Button
+              onClick={() => settingsRouter.open("/source/elementum")}
+              theme="purple"
+              padding="md:px-12 p-2.5"
+              className="mt-6"
+            >
+              {t("player.scraping.notFound.elementumButton")}
+            </Button>
+          ) : null}
         </div>
         {/* <Button
           onClick={() => navigate("/discover")}

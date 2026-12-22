@@ -37,6 +37,7 @@ import { useAuthStore } from "@/stores/auth";
 import { usePreferencesStore } from "@/stores/preferences";
 import { useTraktStore } from "@/stores/trakt/store";
 
+import { ElementumEdit } from "./ElementumPart";
 import { RegionSelectorPart } from "./RegionSelectorPart";
 
 interface ProxyEditProps {
@@ -883,6 +884,7 @@ export function ConnectionsPart(
           mode="settings"
         />
         <TIDBEdit tidbKey={props.tidbKey} setTIDBKey={props.setTIDBKey} />
+        <ElementumEdit />
         <TraktEdit />
       </div>
     </div>

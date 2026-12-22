@@ -9,6 +9,7 @@ import {
 import { useAsync } from "react-use";
 
 import { DetailedMeta } from "@/backend/metadata/getmeta";
+import { ElementumPlaybackAgent } from "@/components/player/elementum/ElementumPlaybackAgent";
 import { usePlayer } from "@/components/player/hooks/usePlayer";
 import { usePlayerMeta } from "@/components/player/hooks/usePlayerMeta";
 import { convertProviderCaption } from "@/components/player/utils/captions";
@@ -282,53 +283,56 @@ export function RealPlayerView({ film }: { film?: Film } = {}) {
   ]);
 
   return (
-    <PlayerPart backUrl={backUrl} onMetaChange={metaChange} film={film}>
-      {status !== playerStatus.PLAYING ? <BlurEllipsis /> : null}
-      {status === playerStatus.IDLE && !film ? (
-        <MetaPart onGetMeta={handleMetaReceived} />
-      ) : null}
-      {status === playerStatus.RESUME ? (
-        <ResumePart
-          onResume={handleResume}
-          onRestart={handleRestart}
-          onMetaChange={metaChange}
-        />
-      ) : null}
-      {status === playerStatus.SCRAPING && scrapeMedia && !film ? (
-        manualSourceSelection ? (
-          <SourceSelectPart media={scrapeMedia} />
-        ) : (
-          <ScrapingPart
-            key={`scraping-${resumeFromSourceId || storeResumeFromSourceId || "default"}`}
-            media={scrapeMedia}
-            startFromSourceId={
-              resumeFromSourceId || storeResumeFromSourceId || undefined
-            }
-            onResult={(sources, sourceOrder) => {
-              setErrorData({
-                sourceOrder,
-                sources,
-              });
-              setScrapeNotFound();
-              // Clear resume state after scraping
-              setResumeFromSourceId(null);
-              setResumeFromSourceIdInStore(null);
-            }}
-            onGetStream={playAfterScrape}
+    <>
+      <ElementumPlaybackAgent />
+      <PlayerPart backUrl={backUrl} onMetaChange={metaChange} film={film}>
+        {status !== playerStatus.PLAYING ? <BlurEllipsis /> : null}
+        {status === playerStatus.IDLE && !film ? (
+          <MetaPart onGetMeta={handleMetaReceived} />
+        ) : null}
+        {status === playerStatus.RESUME ? (
+          <ResumePart
+            onResume={handleResume}
+            onRestart={handleRestart}
+            onMetaChange={metaChange}
           />
-        )
-      ) : null}
-      {status === playerStatus.SCRAPE_NOT_FOUND && errorData ? (
-        <ScrapeErrorPart data={errorData} />
-      ) : null}
-      {status === playerStatus.PLAYBACK_ERROR ? (
-        <PlaybackErrorPart
-          directSource={!!film}
-          onResume={film ? undefined : handleResumeScraping}
-          currentSourceId={sourceId}
-        />
-      ) : null}
-    </PlayerPart>
+        ) : null}
+        {status === playerStatus.SCRAPING && scrapeMedia && !film ? (
+          manualSourceSelection ? (
+            <SourceSelectPart media={scrapeMedia} />
+          ) : (
+            <ScrapingPart
+              key={`scraping-${resumeFromSourceId || storeResumeFromSourceId || "default"}`}
+              media={scrapeMedia}
+              startFromSourceId={
+                resumeFromSourceId || storeResumeFromSourceId || undefined
+              }
+              onResult={(sources, sourceOrder) => {
+                setErrorData({
+                  sourceOrder,
+                  sources,
+                });
+                setScrapeNotFound();
+                // Clear resume state after scraping
+                setResumeFromSourceId(null);
+                setResumeFromSourceIdInStore(null);
+              }}
+              onGetStream={playAfterScrape}
+            />
+          )
+        ) : null}
+        {status === playerStatus.SCRAPE_NOT_FOUND && errorData ? (
+          <ScrapeErrorPart data={errorData} />
+        ) : null}
+        {status === playerStatus.PLAYBACK_ERROR ? (
+          <PlaybackErrorPart
+            directSource={!!film}
+            onResume={film ? undefined : handleResumeScraping}
+            currentSourceId={sourceId}
+          />
+        ) : null}
+      </PlayerPart>
+    </>
   );
 }
 

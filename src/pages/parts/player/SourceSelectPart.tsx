@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 
 import { getCachedMetadata } from "@/backend/helpers/providerApi";
 import { Loading } from "@/components/layout/Loading";
+import { ElementumSourceView } from "@/components/player/elementum/ElementumSourceView";
 import {
   useEmbedScraping,
   useSourceScraping,
@@ -153,6 +154,9 @@ export function SourceSelectPart(props: { media: ScrapeMedia }) {
   const enableLastSuccessfulSource = usePreferencesStore(
     (s) => s.enableLastSuccessfulSource,
   );
+  const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
+  const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
+  const showElementum = elementumEnabled && elementumUrl.trim().length > 0;
 
   const sources = useMemo(() => {
     const metaType = props.media.type;
@@ -211,6 +215,18 @@ export function SourceSelectPart(props: { media: ScrapeMedia }) {
     enableLastSuccessfulSource,
   ]);
 
+  if (selectedSourceId === "elementum") {
+    return (
+      <div className="h-full w-full flex items-center justify-center">
+        <div className="w-full max-w-md h-[50vh] flex flex-col">
+          <Menu.CardWithScrollable>
+            <ElementumSourceView onBack={() => setSelectedSourceId(null)} />
+          </Menu.CardWithScrollable>
+        </div>
+      </div>
+    );
+  }
+
   if (selectedSourceId) {
     return (
       <div className="h-full w-full flex items-center justify-center">
@@ -233,6 +249,11 @@ export function SourceSelectPart(props: { media: ScrapeMedia }) {
         <Menu.CardWithScrollable>
           <Menu.Title>{t("player.menus.sources.title")}</Menu.Title>
           <Menu.Section className="pb-4">
+            {showElementum ? (
+              <SelectableLink onClick={() => setSelectedSourceId("elementum")}>
+                {t("player.menus.sources.elementum")}
+              </SelectableLink>
+            ) : null}
             {sources.map((v) => (
               <SelectableLink
                 key={v.id}

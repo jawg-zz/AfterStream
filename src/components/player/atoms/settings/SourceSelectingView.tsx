@@ -170,6 +170,9 @@ export function SourceSelectionView({
   const manualSourceSelection = usePreferencesStore(
     (s) => s.manualSourceSelection,
   );
+  const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
+  const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
+  const showElementum = elementumEnabled && elementumUrl.trim().length > 0;
 
   const sources = useMemo(() => {
     if (!metaType) return [];
@@ -258,6 +261,17 @@ export function SourceSelectionView({
         {t("player.menus.sources.title")}
       </Menu.BackLink>
       <Menu.Section className="pb-4">
+        {showElementum ? (
+          <SelectableLink
+            onClick={() => {
+              onChoose?.("elementum");
+              router.navigate("/source/elementum");
+            }}
+            selected={currentSourceId === "elementum"}
+          >
+            {t("player.menus.sources.elementum")}
+          </SelectableLink>
+        ) : null}
         {sources.map((v) => (
           <SelectableLink
             key={v.id}

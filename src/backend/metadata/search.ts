@@ -1,5 +1,9 @@
 import Fuse from "fuse.js";
 
+import {
+  getElementumConfig,
+  searchElementumMedia,
+} from "@/backend/elementum/metadata";
 import { searchFilms } from "@/pages/openCinema/films";
 import { conf } from "@/setup/config";
 import { SimpleCache } from "@/utils/cache";
@@ -101,11 +105,31 @@ function rankTMDBResultsFuzzy(
   return ranked.concat(remainder);
 }
 
+function mergeMediaItems(...groups: MediaItem[][]): MediaItem[] {
+  const seen = new Set<string>();
+  const result: MediaItem[] = [];
+  groups.flat().forEach((item) => {
+    const key = `${item.type}:${item.id}`;
+    if (seen.has(key)) return;
+    seen.add(key);
+    result.push(item);
+  });
+  return result;
+}
+
 export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
-  if (cache.has(query)) return cache.get(query) as MediaItem[];
+  const elementumConfig = getElementumConfig();
+  if (!elementumConfig && cache.has(query)) {
+    return cache.get(query) as MediaItem[];
+  }
   const { searchQuery } = query;
   const localResults = searchFilms(searchQuery);
-  if (!conf().TMDB_READ_API_KEY) return localResults;
+  const elementumResults = elementumConfig
+    ? await searchElementumMedia(elementumConfig, searchQuery).catch(() => [])
+    : [];
+  if (!conf().TMDB_READ_API_KEY) {
+    return mergeMediaItems(localResults, elementumResults);
+  }
 
   // Check if query is a TMDB ID
   const tmdbMatch = searchQuery.match(tmdbIdPattern);
@@ -140,8 +164,8 @@ export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
               };
 
         const mediaItem = formatTMDBMetaToMediaItem(mediaResult);
-        const result = [mediaItem];
-        cache.set(query, result, 3600);
+        const result = mergeMediaItems([mediaItem], elementumResults);
+        if (!elementumConfig) cache.set(query, result, 3600);
         return result;
       }
     } catch (error) {
@@ -164,7 +188,7 @@ export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
     .map((result) => result.value);
 
   if (fulfilledResults.length === 0) {
-    return localResults;
+    return mergeMediaItems(localResults, elementumResults);
   }
 
   const data = dedupeTMDBResults(fulfilledResults.flat());
@@ -178,12 +202,14 @@ export async function searchForMedia(query: MWQuery): Promise<MediaItem[]> {
   const movieWithPosters = results.filter((movie) => movie.poster);
   const movieWithoutPosters = results.filter((movie) => !movie.poster);
 
-  const sortedresult = localResults.concat(
+  const sortedresult = mergeMediaItems(
+    localResults,
     movieWithPosters,
+    elementumResults,
     movieWithoutPosters,
   );
 
   // cache results for 1 hour
-  cache.set(query, sortedresult, 3600);
+  if (!elementumConfig) cache.set(query, sortedresult, 3600);
   return sortedresult;
 }

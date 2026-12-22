@@ -15,6 +15,7 @@ import {
   ScrapeCard,
   ScrapeItem,
 } from "@/components/player/internals/ScrapeCard";
+import { useOverlayRouter } from "@/hooks/useOverlayRouter";
 import {
   ScrapingItems,
   ScrapingSegment,
@@ -23,6 +24,7 @@ import {
 } from "@/hooks/useProviderScrape";
 import { playerStatus } from "@/stores/player/slices/source";
 import { usePlayerStore } from "@/stores/player/store";
+import { usePreferencesStore } from "@/stores/preferences";
 
 export interface ScrapingProps {
   media: ScrapeMedia;
@@ -191,6 +193,10 @@ export function ScrapingPart(props: ScrapingProps) {
 
 export function ScrapingPartInterruptButton() {
   const { t } = useTranslation();
+  const settingsRouter = useOverlayRouter("settings");
+  const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
+  const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
+  const hasElementum = elementumEnabled && elementumUrl.trim().length > 0;
 
   return (
     <div className="flex gap-3 pb-3">
@@ -202,6 +208,16 @@ export function ScrapingPartInterruptButton() {
       >
         {t("notFound.goHome")}
       </Button>
+      {hasElementum ? (
+        <Button
+          onClick={() => settingsRouter.open("/source/elementum")}
+          theme="purple"
+          padding="md:px-17 p-3"
+          className="mt-6"
+        >
+          {t("player.scraping.tryElementum")}
+        </Button>
+      ) : null}
       <Button
         onClick={() => window.location.reload()}
         theme="purple"

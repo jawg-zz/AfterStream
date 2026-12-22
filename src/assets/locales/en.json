@@ -425,23 +425,33 @@
     "titles": {
       "day": {
         "default": "What would you like to watch this afternoon?",
-        "extra": ["Viva la AfterStream!"]
+        "extra": [
+          "Viva la AfterStream!"
+        ]
       },
       "morning": {
         "default": "What would you like to watch this morning?",
-        "extra": ["Viva la AfterStream!"]
+        "extra": [
+          "Viva la AfterStream!"
+        ]
       },
       "night": {
         "default": "What would you like to watch tonight?",
-        "extra": ["Viva la AfterStream!"]
+        "extra": [
+          "Viva la AfterStream!"
+        ]
       },
       "420": {
         "default": "What would you like to watch this 4/20?",
-        "extra": ["Happy 4/20 🥳!"]
+        "extra": [
+          "Happy 4/20 🥳!"
+        ]
       },
       "69": {
         "default": "Up for something spicy?",
-        "extra": ["Happy 69 day 😘!"]
+        "extra": [
+          "Happy 69 day 😘!"
+        ]
       },
       "halloween": {
         "default": "What spooky movie would you like to watch this Halloween?",
@@ -841,7 +851,8 @@
         },
         "title": "Sources",
         "unknownOption": "Unknown",
-        "findNextSource": "Find next source"
+        "findNextSource": "Find next source",
+        "elementum": "Elementum"
       },
       "subtitles": {
         "customChoice": "Drop or upload file",
@@ -885,6 +896,24 @@
       },
       "audio": {
         "default": "Default"
+      },
+      "elementum": {
+        "notConfigured": "Set the Elementum server URL in Settings → Connections first.",
+        "searching": "Searching Elementum…",
+        "resolving": "Finding torrent metadata…",
+        "buffering": "Buffering {{progress}}%",
+        "starting": "Starting torrent…",
+        "peerStatus": "{{seeds}} seeds · {{speed}}/s",
+        "chooseFile": "Choose a file to play",
+        "failedTitle": "Elementum unavailable",
+        "unavailableTitle": "Unavailable",
+        "unavailableText": "Elementum needs a movie or show with a TMDB id, plus a selected season and episode for shows.",
+        "noneTitle": "No streams found",
+        "noneText": "Elementum did not find any torrent streams for this title.",
+        "startFailed": "Could not start playback: {{message}}",
+        "seeds": "{{seeds}} seeds",
+        "stopped": "Playback was stopped",
+        "unknownError": "Elementum could not play this torrent"
       }
     },
     "metadata": {
@@ -958,7 +987,8 @@
         "text": "We have searched through our providers and cannot find the media you are looking for! We do not host the media and have no control over what is available. Please click 'Show details' below for more details.",
         "title": "We couldn't find that",
         "onboarding": "More sources might be avalible using the extension or febbox token!",
-        "onboardingButton": "Do setup again"
+        "onboardingButton": "Do setup again",
+        "elementumButton": "Try Elementum"
       },
       "extensionFailure": {
         "badge": "Extension disabled",
@@ -979,7 +1009,8 @@
         "9": "Migrate your account to a new backend in settings!",
         "10": "Join the Discord!",
         "11": "Hold ` to view keyboard shortcuts!"
-      }
+      },
+      "tryElementum": "Try Elementum"
     },
     "time": {
       "regular": "{{timeWatched}} / {{duration}}",
@@ -1335,6 +1366,18 @@
         "connect": "Connect Trakt",
         "syncing": "Syncing...",
         "disconnect": "Disconnect"
+      },
+      "elementum": {
+        "title": "Elementum",
+        "description": "Play torrent streams from an Elementum server. Requires Elementum 0.1.120 or newer with the JSON API enabled.",
+        "urlLabel": "Server URL",
+        "loginLabel": "Username",
+        "passwordLabel": "Password",
+        "testButton": "Test connection",
+        "testing": "Testing…",
+        "connected": "Connected to Elementum {{version}}.",
+        "failed": "Connection failed: {{message}}",
+        "note": "The server URL must use HTTPS. Streams are served directly by Elementum; browser playback works best with MP4/H.264 releases."
       }
     },
     "preferences": {
@@ -1480,7 +1523,21 @@
     },
     "viewLists": "View All Movie Lists",
     "allLists": "All Movie Lists",
-    "scrollToTop": "Back to top"
+    "scrollToTop": "Back to top",
+    "elementum": {
+      "title": "Elementum",
+      "unavailable": "Elementum catalog is unavailable. Check the connection in Settings → Connections.",
+      "movies": {
+        "popular": "Popular movies on Elementum",
+        "trending": "Trending movies on Elementum",
+        "top_rated": "Top rated movies on Elementum"
+      },
+      "shows": {
+        "popular": "Popular shows on Elementum",
+        "on_the_air": "On the air on Elementum",
+        "top_rated": "Top rated shows on Elementum"
+      }
+    }
   },
   "fedapi": {
     "onboarding": {

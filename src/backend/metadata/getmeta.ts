@@ -1,5 +1,10 @@
 import { FetchError } from "ofetch";
 
+import {
+  getElementumConfig,
+  getElementumDetailedMeta,
+} from "@/backend/elementum/metadata";
+import { conf } from "@/setup/config";
 import { useLanguageStore } from "@/stores/language";
 import { getTmdbLanguageCode } from "@/utils/language";
 
@@ -75,6 +80,23 @@ export async function getMetaFromId(
   id: string,
   seasonId?: string,
 ): Promise<DetailedMeta | null> {
+  if (!conf().TMDB_READ_API_KEY) {
+    const elementumConfig = getElementumConfig();
+    if (elementumConfig) {
+      try {
+        const meta = await getElementumDetailedMeta(
+          elementumConfig,
+          type,
+          id,
+          seasonId,
+        );
+        if (meta) return meta;
+      } catch (err) {
+        console.error("Elementum metadata fallback failed", err);
+      }
+    }
+  }
+
   const details = await getMediaDetails(id, mediaTypeToTMDB(type));
 
   if (!details) return null;

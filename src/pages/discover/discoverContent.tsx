@@ -8,10 +8,12 @@ import { WideContainer } from "@/components/layout/WideContainer";
 import { conf } from "@/setup/config";
 import { useDiscoverStore } from "@/stores/discover";
 import { useOverlayStack } from "@/stores/interface/overlayStack";
+import { usePreferencesStore } from "@/stores/preferences";
 import { useProgressStore } from "@/stores/progress";
 import { MediaItem } from "@/utils/mediaTypes";
 
 import { DiscoverNavigation } from "./components/DiscoverNavigation";
+import { ElementumRows } from "./components/ElementumRows";
 import type { FeaturedMedia } from "./components/FeaturedCarousel";
 import { LazyMediaCarousel } from "./components/LazyMediaCarousel";
 import { OpenFilmsRow } from "./components/OpenFilmsRow";
@@ -20,6 +22,9 @@ import { ScrollToTopButton } from "./components/ScrollToTopButton";
 
 export function DiscoverContent() {
   const hasTmdb = !!conf().TMDB_READ_API_KEY;
+  const elementumEnabled = usePreferencesStore((s) => s.elementumEnabled);
+  const elementumUrl = usePreferencesStore((s) => s.elementumUrl);
+  const hasElementum = elementumEnabled && elementumUrl.trim().length > 0;
   const { selectedCategory, setSelectedCategory } = useDiscoverStore();
   const navigate = useNavigate();
   const { showModal } = useOverlayStack();
@@ -293,12 +298,18 @@ export function DiscoverContent() {
         {/* Movies Tab */}
         <div style={{ display: isMoviesTab ? "block" : "none" }}>
           {hasTmdb && renderMoviesContent()}
+          {isMoviesTab && hasElementum ? (
+            <ElementumRows mediaType="movies" />
+          ) : null}
           {isMoviesTab && <OpenFilmsRow />}
         </div>
 
         {/* TV Shows Tab */}
         <div style={{ display: isTVShowsTab ? "block" : "none" }}>
           {hasTmdb && renderTVShowsContent()}
+          {isTVShowsTab && hasElementum ? (
+            <ElementumRows mediaType="shows" />
+          ) : null}
         </div>
 
         {/* Editor Picks Tab */}

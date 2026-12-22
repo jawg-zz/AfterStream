@@ -31,6 +31,10 @@ export interface PreferencesStore {
   debridToken: string | null;
   debridService: string;
   tidbKey: string | null;
+  elementumEnabled: boolean;
+  elementumUrl: string;
+  elementumUsername: string;
+  elementumPassword: string;
   enableLowPerformanceMode: boolean;
   enableNativeSubtitles: boolean;
   enableHoldToBoost: boolean;
@@ -65,6 +69,10 @@ export interface PreferencesStore {
   setdebridToken(v: string | null): void;
   setdebridService(v: string): void;
   setTIDBKey(v: string | null): void;
+  setElementumEnabled(v: boolean): void;
+  setElementumUrl(v: string): void;
+  setElementumUsername(v: string): void;
+  setElementumPassword(v: string): void;
   setEnableLowPerformanceMode(v: boolean): void;
   setEnableNativeSubtitles(v: boolean): void;
   setEnableHoldToBoost(v: boolean): void;
@@ -103,6 +111,10 @@ export const usePreferencesStore = create(
       debridToken: null,
       debridService: "realdebrid",
       tidbKey: null,
+      elementumEnabled: false,
+      elementumUrl: "",
+      elementumUsername: "",
+      elementumPassword: "",
       enableLowPerformanceMode: false,
       enableNativeSubtitles: false,
       enableHoldToBoost: true,
@@ -226,6 +238,26 @@ export const usePreferencesStore = create(
       setTIDBKey(v) {
         set((s) => {
           s.tidbKey = v;
+        });
+      },
+      setElementumEnabled(v) {
+        set((s) => {
+          s.elementumEnabled = v;
+        });
+      },
+      setElementumUrl(v) {
+        set((s) => {
+          s.elementumUrl = v;
+        });
+      },
+      setElementumUsername(v) {
+        set((s) => {
+          s.elementumUsername = v;
+        });
+      },
+      setElementumPassword(v) {
+        set((s) => {
+          s.elementumPassword = v;
         });
       },
       setEnableLowPerformanceMode(v) {
