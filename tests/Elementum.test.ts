@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  ElementumStream,
   normalizeElementumUrl,
+  prepareElementumStreams,
   resolveElementumStreamUrl,
 } from "@/backend/elementum/client";
 import {
@@ -79,5 +81,44 @@ describe("Elementum helpers", () => {
     expect(elementumQualityFromResolution(null)).toBe("unknown");
     expect(formatElementumBytes(1997159792)).toBe("1.9 GB");
     expect(formatElementumBytes(null)).toBe("");
+  });
+});
+
+
+describe("Elementum stream normalization", () => {
+  const base: ElementumStream = {
+    uri: "magnet:?xt=urn:btih:abc",
+    name: "Movie 1080p",
+    provider: "YTS",
+    size_bytes: 100,
+    info_hash: "abc",
+    seeds: 10,
+    peers: 2,
+    resolution: "1080p",
+    rip: "Blu-Ray",
+    codec: "H.264",
+    audio: "AAC",
+    language: "en",
+  };
+
+  it("dedupes and prefers real magnet links over local .torrent paths", () => {
+    const result = prepareElementumStreams([
+      { ...base, uri: "/data/tmp/abc.torrent" },
+      { ...base, uri: "magnet:?xt=urn:btih:abc&dn=Movie" },
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0].uri).toContain("magnet:");
+    expect(result[0].uri).toContain("dn=Movie");
+  });
+
+  it("turns a unique .torrent path into a magnet and drops unusable entries", () => {
+    const result = prepareElementumStreams([
+      { ...base, uri: "/data/tmp/abc.torrent", name: "Movie 1080p" },
+      { ...base, uri: "/data/tmp/other.torrent", info_hash: null, name: "No hash" },
+    ]);
+    expect(result).toHaveLength(1);
+    expect(result[0].uri).toBe(
+      "magnet:?xt=urn:btih:abc&dn=Movie%201080p",
+    );
   });
 });

@@ -153,6 +153,45 @@ export function testElementumConnection(config: ElementumConfig) {
   return elementumRequest<ElementumSystemInfo>(config, "/system/info");
 }
 
+function isPlayableElementumUri(uri: string) {
+  return /^(magnet:|https?:\/\/)/i.test(uri);
+}
+
+export function prepareElementumStreams(
+  streams: ElementumStream[],
+): ElementumStream[] {
+  const order: string[] = [];
+  const selected = new Map<string, ElementumStream>();
+
+  streams.forEach((stream) => {
+    const hashKey = stream.info_hash?.toLowerCase();
+    const key =
+      hashKey ?? (isPlayableElementumUri(stream.uri) ? stream.uri : null);
+    if (!key) return;
+
+    if (!selected.has(key)) {
+      order.push(key);
+      selected.set(key, null as unknown as ElementumStream);
+    }
+
+    if (isPlayableElementumUri(stream.uri)) {
+      selected.set(key, stream);
+      return;
+    }
+
+    if (!selected.get(key) && stream.info_hash) {
+      selected.set(key, {
+        ...stream,
+        uri: `magnet:?xt=urn:btih:${stream.info_hash}&dn=${encodeURIComponent(stream.name)}`,
+      });
+    }
+  });
+
+  return order
+    .map((key) => selected.get(key))
+    .filter((stream): stream is ElementumStream => Boolean(stream));
+}
+
 export function getElementumStreams(
   config: ElementumConfig,
   media: ElementumMediaRef,
@@ -169,7 +208,9 @@ export function getElementumStreams(
     }
     path = `/shows/${media.tmdbId}/seasons/${media.seasonNumber}/episodes/${media.episodeNumber}/streams`;
   }
-  return elementumRequest<ElementumStream[]>(config, path, {}, 65000);
+  return elementumRequest<ElementumStream[]>(config, path, {}, 65000).then(
+    prepareElementumStreams,
+  );
 }
 
 export function startElementumPlayback(
