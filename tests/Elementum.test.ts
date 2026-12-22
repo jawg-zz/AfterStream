@@ -162,3 +162,15 @@ describe("Elementum browser compatibility ranking", () => {
     expect(result[1].info_hash).toBe("hevc");
   });
 });
+
+describe("direct Elementum stream host", () => {
+  it("rewrites stream links to a separate DNS-only hostname", () => {
+    expect(
+      resolveElementumStreamUrl(
+        { url: "https://elementum.spidmax.win" },
+        "http://elementum.spidmax.win/api/stream/abc/0?exp=1&sig=x",
+        "https://stream.spidmax.win",
+      ),
+    ).toBe("https://stream.spidmax.win/api/stream/abc/0?exp=1&sig=x");
+  });
+});

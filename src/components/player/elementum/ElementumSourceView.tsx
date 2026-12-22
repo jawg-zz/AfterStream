@@ -98,6 +98,7 @@ export function ElementumSourceView(props: {
   const username = usePreferencesStore((s) => s.elementumUsername);
   const password = usePreferencesStore((s) => s.elementumPassword);
   const gatewayUrl = usePreferencesStore((s) => s.elementumGatewayUrl);
+  const streamBaseUrl = usePreferencesStore((s) => s.elementumStreamUrl);
   const config: ElementumConfig = useMemo(
     () => ({ url, username, password }),
     [url, username, password],
@@ -220,6 +221,7 @@ export function ElementumSourceView(props: {
             const directUrl = resolveElementumStreamUrl(
               config,
               session.stream_url,
+              streamBaseUrl,
             );
             setProgress((prev) =>
               prev ? { ...prev, state: "probing" } : prev,
@@ -385,7 +387,7 @@ export function ElementumSourceView(props: {
         );
       }
     },
-    [config, gatewayUrl, mediaRef, playMedia, props, t],
+    [config, gatewayUrl, mediaRef, playMedia, props, streamBaseUrl, t],
   );
   startStreamRef.current = startStream;
 

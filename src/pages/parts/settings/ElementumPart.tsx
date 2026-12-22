@@ -103,6 +103,17 @@ export function ElementumEdit() {
               {t("settings.connections.elementum.gatewayNote")}
             </p>
           </div>
+          <div className="mt-4">
+            <AuthInputBox
+              label={t("settings.connections.elementum.streamLabel")}
+              value={preferences.elementumStreamUrl}
+              onChange={(value) => preferences.setElementumStreamUrl(value)}
+              placeholder="https://stream.spidmax.win"
+            />
+            <p className="max-w-[40rem] text-xs opacity-70 mt-2">
+              {t("settings.connections.elementum.streamNote")}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-4 mt-5">
             <Button
               theme="secondary"

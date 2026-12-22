@@ -1391,7 +1391,9 @@
         "failed": "Connection failed: {{message}}",
         "note": "The server URL must use HTTPS. Streams are served directly by Elementum; browser playback works best with MP4/H.264 releases.",
         "gatewayLabel": "Transcode gateway URL",
-        "gatewayNote": "Optional: converts MKV, H.265 and unsupported audio into browser-playable MP4."
+        "gatewayNote": "Optional: converts MKV, H.265 and unsupported audio into browser-playable MP4.",
+        "streamLabel": "Direct stream URL",
+        "streamNote": "DNS-only HTTPS hostname for Elementum stream links (bypasses Cloudflare for large transfers)."
       }
     },
     "preferences": {

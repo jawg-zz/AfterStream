@@ -331,8 +331,11 @@ export function stopElementumPlayback(
 export function resolveElementumStreamUrl(
   config: ElementumConfig,
   streamUrl: string,
+  streamBaseUrl?: string,
 ): string {
-  const base = new URL(normalizeElementumUrl(config.url));
+  const base = new URL(
+    normalizeElementumUrl(streamBaseUrl?.trim() || config.url),
+  );
   const url = new URL(streamUrl);
   url.protocol = base.protocol;
   url.hostname = base.hostname;
