@@ -92,6 +92,17 @@ export function ElementumEdit() {
               />
             </div>
           </div>
+          <div className="mt-4">
+            <AuthInputBox
+              label={t("settings.connections.elementum.gatewayLabel")}
+              value={preferences.elementumGatewayUrl}
+              onChange={(value) => preferences.setElementumGatewayUrl(value)}
+              placeholder="https://elementum-gateway.spidmax.win"
+            />
+            <p className="max-w-[40rem] text-xs opacity-70 mt-2">
+              {t("settings.connections.elementum.gatewayNote")}
+            </p>
+          </div>
           <div className="flex flex-wrap items-center gap-4 mt-5">
             <Button
               theme="secondary"

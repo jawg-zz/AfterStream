@@ -51,20 +51,38 @@ export function ElementumPlaybackAgent() {
       }).catch(() => {});
     };
 
-    sendProgress();
-    const interval = setInterval(sendProgress, 10000);
+    let lastPaused: boolean | null = null;
+    const send = () => {
+      const player = usePlayerStore.getState();
+      lastPaused = player.mediaPlaying.isPaused;
+      sendProgress();
+    };
+
+    send();
+    const interval = setInterval(send, 5000);
     const unsubscribe = usePlayerStore.subscribe((player) => {
       if (
         player.sourceId !== "elementum" ||
         player.status !== playerStatus.PLAYING
       ) {
         stopSession();
+        return;
+      }
+      if (player.mediaPlaying.isPaused !== lastPaused) {
+        sendProgress();
+        lastPaused = player.mediaPlaying.isPaused;
       }
     });
+
+    const reportNow = () => sendProgress();
+    document.addEventListener("visibilitychange", reportNow);
+    window.addEventListener("pagehide", reportNow);
 
     return () => {
       clearInterval(interval);
       unsubscribe();
+      document.removeEventListener("visibilitychange", reportNow);
+      window.removeEventListener("pagehide", reportNow);
     };
   }, [config, sessionId, stopSession]);
 

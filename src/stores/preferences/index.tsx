@@ -35,6 +35,7 @@ export interface PreferencesStore {
   elementumUrl: string;
   elementumUsername: string;
   elementumPassword: string;
+  elementumGatewayUrl: string;
   enableLowPerformanceMode: boolean;
   enableNativeSubtitles: boolean;
   enableHoldToBoost: boolean;
@@ -73,6 +74,7 @@ export interface PreferencesStore {
   setElementumUrl(v: string): void;
   setElementumUsername(v: string): void;
   setElementumPassword(v: string): void;
+  setElementumGatewayUrl(v: string): void;
   setEnableLowPerformanceMode(v: boolean): void;
   setEnableNativeSubtitles(v: boolean): void;
   setEnableHoldToBoost(v: boolean): void;
@@ -115,6 +117,7 @@ export const usePreferencesStore = create(
       elementumUrl: "",
       elementumUsername: "",
       elementumPassword: "",
+      elementumGatewayUrl: "https://elementum-gateway.spidmax.win",
       enableLowPerformanceMode: false,
       enableNativeSubtitles: false,
       enableHoldToBoost: true,
@@ -258,6 +261,11 @@ export const usePreferencesStore = create(
       setElementumPassword(v) {
         set((s) => {
           s.elementumPassword = v;
+        });
+      },
+      setElementumGatewayUrl(v) {
+        set((s) => {
+          s.elementumGatewayUrl = v;
         });
       },
       setEnableLowPerformanceMode(v) {

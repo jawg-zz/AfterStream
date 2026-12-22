@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   ElementumStream,
+  getElementumStreamCompatibility,
   normalizeElementumUrl,
   prepareElementumStreams,
   resolveElementumStreamUrl,
@@ -120,5 +121,44 @@ describe("Elementum stream normalization", () => {
     expect(result[0].uri).toBe(
       "magnet:?xt=urn:btih:abc&dn=Movie%201080p",
     );
+  });
+});
+
+
+describe("Elementum browser compatibility ranking", () => {
+  const base: ElementumStream = {
+    uri: "magnet:?xt=urn:btih:abc",
+    name: "Movie 1080p",
+    provider: "YTS",
+    size_bytes: 100,
+    info_hash: "abc",
+    seeds: 10,
+    peers: 2,
+    resolution: "1080p",
+    rip: "Blu-Ray",
+    codec: "H.264",
+    audio: "AAC",
+    language: "en",
+  };
+
+  it("marks H.264/AAC MP4-friendly streams as browser friendly", () => {
+    expect(getElementumStreamCompatibility(base)).toMatchObject({
+      browserFriendly: true,
+      rank: 0,
+    });
+    expect(getElementumStreamCompatibility({ ...base, audio: "AC3" })).toMatchObject({
+      browserFriendly: false,
+      rank: 2,
+    });
+    expect(getElementumStreamCompatibility({ ...base, codec: "H.265" }).browserFriendly).toBe(false);
+  });
+
+  it("sorts browser-friendly streams ahead of H.265 releases", () => {
+    const result = prepareElementumStreams([
+      { ...base, info_hash: "hevc", uri: "magnet:?xt=urn:btih:hevc", codec: "H.265" },
+      { ...base, info_hash: "h264", uri: "magnet:?xt=urn:btih:h264" },
+    ]);
+    expect(result[0].info_hash).toBe("h264");
+    expect(result[1].info_hash).toBe("hevc");
   });
 });

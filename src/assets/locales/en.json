@@ -914,7 +914,18 @@
         "seeds": "{{seeds}} seeds",
         "stopped": "Playback was stopped",
         "unknownError": "Elementum could not play this torrent",
-        "pickHint": "Choose a torrent to play. MP4/H.264 releases work best in the browser."
+        "pickHint": "Choose a torrent to play. MP4/H.264 releases work best in the browser.",
+        "browserReady": "Browser-ready",
+        "checkingPlayback": "Checking browser playback…",
+        "filterOn": "Browser-friendly only",
+        "filterOff": "Filter: browser-friendly",
+        "openWebUi": "Open Web UI",
+        "probeFailed": "This stream can't be decoded in the browser",
+        "noBrowserFriendlyTitle": "No browser-friendly streams",
+        "noBrowserFriendlyText": "Turn off the browser-friendly filter to see all torrents.",
+        "transcoding": "Preparing browser stream… {{progress}}%",
+        "transcodingMode": "Converting with gateway ({{mode}})",
+        "gatewayFailed": "Stream conversion failed: {{message}}"
       }
     },
     "metadata": {
@@ -1378,7 +1389,9 @@
         "testing": "Testing…",
         "connected": "Connected to Elementum {{version}}.",
         "failed": "Connection failed: {{message}}",
-        "note": "The server URL must use HTTPS. Streams are served directly by Elementum; browser playback works best with MP4/H.264 releases."
+        "note": "The server URL must use HTTPS. Streams are served directly by Elementum; browser playback works best with MP4/H.264 releases.",
+        "gatewayLabel": "Transcode gateway URL",
+        "gatewayNote": "Optional: converts MKV, H.265 and unsupported audio into browser-playable MP4."
       }
     },
     "preferences": {

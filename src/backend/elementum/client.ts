@@ -34,6 +34,51 @@ export interface ElementumStream {
   multi_provider?: boolean;
 }
 
+export interface ElementumStreamCompatibility {
+  browserFriendly: boolean;
+  warnings: string[];
+  rank: number;
+}
+
+const HEVC_NAME_PATTERN =
+  /(?:^|[^a-z0-9])(?:h\.?265|hevc|x265)(?:[^a-z0-9]|$)/i;
+const H264_NAME_PATTERN = /(?:^|[^a-z0-9])(?:h\.?264|x264)(?:[^a-z0-9]|$)/i;
+
+export function getElementumStreamCompatibility(
+  stream: ElementumStream,
+): ElementumStreamCompatibility {
+  const name = stream.name ?? "";
+  const codec = (stream.codec ?? "").toUpperCase();
+  const audio = (stream.audio ?? "").toUpperCase();
+  const hevc = codec === "H.265" || HEVC_NAME_PATTERN.test(name);
+  const h264 =
+    codec === "H.264" ||
+    (!hevc && (H264_NAME_PATTERN.test(name) || /yts|yify/i.test(name)));
+  const badAudio =
+    audio === "DTS" || audio.startsWith("DTS ") || audio === "AC3";
+  const large = (stream.size_bytes ?? 0) > 8 * 1024 * 1024 * 1024;
+  const browserFriendly = h264 && !hevc && !badAudio && !large;
+
+  const warnings: string[] = [];
+  if (hevc) warnings.push("H.265 video usually won't play in browsers");
+  else if (!h264) warnings.push("Browser support unknown");
+  if (audio === "DTS" || audio.startsWith("DTS ")) {
+    warnings.push("DTS audio is not supported");
+  } else if (audio === "AC3") {
+    warnings.push("AC3 audio may not play");
+  }
+  if (large) warnings.push("Large file; slow to start");
+
+  let rank = 0;
+  if (!browserFriendly) {
+    if (hevc) rank = 4;
+    else if (badAudio || large) rank = 2;
+    else if (h264) rank = 1;
+    else rank = 3;
+  }
+  return { browserFriendly, warnings, rank };
+}
+
 export type ElementumPlaybackState =
   | "resolving"
   | "choosing_file"
@@ -189,7 +234,15 @@ export function prepareElementumStreams(
 
   return order
     .map((key) => selected.get(key))
-    .filter((stream): stream is ElementumStream => Boolean(stream));
+    .filter((stream): stream is ElementumStream => Boolean(stream))
+    .map((stream, index) => ({ stream, index }))
+    .sort((a, b) => {
+      const rankDiff =
+        getElementumStreamCompatibility(a.stream).rank -
+        getElementumStreamCompatibility(b.stream).rank;
+      return rankDiff || a.index - b.index;
+    })
+    .map(({ stream }) => stream);
 }
 
 export function getElementumStreams(
@@ -255,7 +308,7 @@ export function reportElementumProgress(
   return elementumRequest<void>(
     config,
     `/playback/${encodeURIComponent(sessionId)}/progress`,
-    { method: "POST", body: JSON.stringify(progress) },
+    { method: "POST", body: JSON.stringify(progress), keepalive: true },
   );
 }
 

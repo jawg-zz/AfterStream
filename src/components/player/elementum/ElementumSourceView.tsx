@@ -6,11 +6,19 @@ import {
   ElementumPlaybackFile,
   ElementumStream,
   getElementumPlayback,
+  getElementumStreamCompatibility,
   getElementumStreams,
+  normalizeElementumUrl,
   resolveElementumStreamUrl,
   startElementumPlayback,
   stopElementumPlayback,
 } from "@/backend/elementum/client";
+import {
+  gatewayStreamUrl,
+  getElementumStreamCacheKey,
+  getGatewayJob,
+  prepareGatewayJob,
+} from "@/backend/elementum/gateway";
 import {
   elementumQualityFromResolution,
   formatElementumBytes,
@@ -31,11 +39,52 @@ function sleep(ms: number) {
   });
 }
 
+function probePlayableUrl(url: string, timeoutMs = 15000): Promise<boolean> {
+  return new Promise((resolve) => {
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    video.muted = true;
+    video.playsInline = true;
+    let settled = false;
+    let timer: number | undefined;
+
+    const finish = (ok: boolean) => {
+      if (settled) return;
+      settled = true;
+      if (timer) window.clearTimeout(timer);
+      video.removeAttribute("src");
+      video.load();
+      resolve(ok);
+    };
+
+    timer = window.setTimeout(() => finish(false), timeoutMs);
+    video.addEventListener(
+      "loadedmetadata",
+      () => finish(video.videoWidth > 0),
+      { once: true },
+    );
+    video.addEventListener("error", () => finish(false), { once: true });
+    video.src = url;
+    video.load();
+  });
+}
+
+function isSameStream(a: ElementumStream, b: ElementumStream) {
+  return (
+    (a.info_hash &&
+      b.info_hash &&
+      a.info_hash.toLowerCase() === b.info_hash.toLowerCase()) ||
+    a.uri === b.uri
+  );
+}
+
 interface ElementumProgressState {
   state: string;
   bufferProgress: number;
   downloadRate: number;
   seeds: number;
+  gatewayProgress?: number;
+  gatewayMode?: string;
 }
 
 export function ElementumSourceView(props: {
@@ -48,6 +97,7 @@ export function ElementumSourceView(props: {
   const url = usePreferencesStore((s) => s.elementumUrl);
   const username = usePreferencesStore((s) => s.elementumUsername);
   const password = usePreferencesStore((s) => s.elementumPassword);
+  const gatewayUrl = usePreferencesStore((s) => s.elementumGatewayUrl);
   const config: ElementumConfig = useMemo(
     () => ({ url, username, password }),
     [url, username, password],
@@ -55,6 +105,7 @@ export function ElementumSourceView(props: {
   const mediaRef = useMemo(() => getElementumMediaRef(meta), [meta]);
 
   const [streams, setStreams] = useState<ElementumStream[] | null>(null);
+  const [onlyBrowserFriendly, setOnlyBrowserFriendly] = useState(false);
   const [loading, setLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [activeStream, setActiveStream] = useState<ElementumStream | null>(
@@ -67,9 +118,24 @@ export function ElementumSourceView(props: {
   const runIdRef = useRef(0);
   const sessionRef = useRef<string | null>(null);
   const handedOffRef = useRef(false);
+  const fallbackQueueRef = useRef<ElementumStream[]>([]);
+  const startStreamRef = useRef<
+    ((stream: ElementumStream, fileIndex?: number) => Promise<void>) | null
+  >(null);
+
+  const visibleStreams = useMemo(
+    () =>
+      (streams ?? []).filter(
+        (stream) =>
+          !onlyBrowserFriendly ||
+          getElementumStreamCompatibility(stream).browserFriendly,
+      ),
+    [onlyBrowserFriendly, streams],
+  );
 
   const stopPendingSession = useCallback(() => {
     runIdRef.current += 1;
+    fallbackQueueRef.current = [];
     if (sessionRef.current && !handedOffRef.current) {
       const id = sessionRef.current;
       sessionRef.current = null;
@@ -91,6 +157,8 @@ export function ElementumSourceView(props: {
     setFiles(null);
     setActiveStream(null);
     setProgress(null);
+    setOnlyBrowserFriendly(false);
+    fallbackQueueRef.current = [];
     if (!mediaRef) return undefined;
     if (!config.url) {
       setLoadError(t("player.menus.elementum.notConfigured"));
@@ -142,16 +210,87 @@ export function ElementumSourceView(props: {
           stopElementumPlayback(config, session.id).catch(() => {});
           return;
         }
+        let autoPickedFile = false;
         while (runIdRef.current === runId) {
           sessionRef.current = session.id;
           if (session.state === "ready") {
             if (!session.stream_url) {
               throw new Error("Elementum did not return a stream URL");
             }
-            const streamUrl = resolveElementumStreamUrl(
+            const directUrl = resolveElementumStreamUrl(
               config,
               session.stream_url,
             );
+            setProgress((prev) =>
+              prev ? { ...prev, state: "probing" } : prev,
+            );
+            const directPlayable = await probePlayableUrl(directUrl);
+            if (runIdRef.current !== runId) return;
+            let streamUrl = directUrl;
+            if (!directPlayable) {
+              if (!gatewayUrl.trim()) {
+                throw new Error(t("player.menus.elementum.probeFailed"));
+              }
+              const cacheKey = getElementumStreamCacheKey(
+                mediaRef,
+                stream.info_hash,
+                stream.uri,
+                session.stream_url,
+              );
+              let job = await prepareGatewayJob(
+                gatewayUrl,
+                directUrl,
+                cacheKey,
+                {
+                  codec: stream.codec,
+                  audio: stream.audio,
+                  name: stream.name,
+                  resolution: stream.resolution,
+                },
+              );
+              while (job.status !== "ready") {
+                if (job.status === "error") {
+                  throw new Error(job.error || "Stream conversion failed");
+                }
+                const gatewayProgress = job.progress;
+                const gatewayMode = job.mode ?? undefined;
+                setProgress((prev) =>
+                  prev
+                    ? {
+                        ...prev,
+                        state: "transcoding",
+                        gatewayProgress,
+                        gatewayMode,
+                      }
+                    : prev,
+                );
+                await sleep(2000);
+                if (runIdRef.current !== runId) return;
+                const keep = await getElementumPlayback(
+                  config,
+                  session.id,
+                ).catch(() => null);
+                if (
+                  keep &&
+                  (keep.state === "error" || keep.state === "stopped")
+                ) {
+                  throw new Error(
+                    keep.error?.message ?? t("player.menus.elementum.stopped"),
+                  );
+                }
+                job = await getGatewayJob(gatewayUrl, job.id);
+              }
+              if (runIdRef.current !== runId) return;
+              streamUrl = gatewayStreamUrl(gatewayUrl, job.id);
+              setProgress((prev) =>
+                prev ? { ...prev, state: "probing" } : prev,
+              );
+              const convertedPlayable = await probePlayableUrl(streamUrl);
+              if (runIdRef.current !== runId) return;
+              if (!convertedPlayable) {
+                throw new Error(t("player.menus.elementum.probeFailed"));
+              }
+            }
             const quality = elementumQualityFromResolution(stream.resolution);
             handedOffRef.current = true;
             sessionRef.current = null;
@@ -171,6 +310,32 @@ export function ElementumSourceView(props: {
             return;
           }
           if (session.state === "choosing_file") {
+            if (
+              !autoPickedFile &&
+              fileIndex === undefined &&
+              mediaRef.type === "show" &&
+              mediaRef.seasonNumber !== undefined &&
+              mediaRef.episodeNumber !== undefined
+            ) {
+              const pattern = new RegExp(
+                `(?:^|[^a-z0-9])s0?${mediaRef.seasonNumber}[^a-z0-9]{0,3}e0?${mediaRef.episodeNumber}(?:$|[^0-9])`,
+                "i",
+              );
+              const match = (session.files ?? []).find((file) =>
+                pattern.test(file.name),
+              );
+              if (match) {
+                autoPickedFile = true;
+                session = await startElementumPlayback(
+                  config,
+                  mediaRef,
+                  stream.uri,
+                  match.index,
+                );
+                if (runIdRef.current !== runId) return;
+                continue;
+              }
+            }
             setProgress({
               state: session.state,
               bufferProgress: session.buffer_progress,
@@ -200,7 +365,18 @@ export function ElementumSourceView(props: {
         }
       } catch (err) {
         if (runIdRef.current !== runId) return;
-        sessionRef.current = null;
+        if (sessionRef.current) {
+          stopElementumPlayback(config, sessionRef.current).catch(() => {});
+          sessionRef.current = null;
+        }
+        const next = fallbackQueueRef.current.shift();
+        if (next) {
+          setProgress(null);
+          setFiles(null);
+          setActiveStream(null);
+          startStreamRef.current?.(next);
+          return;
+        }
         setActiveStream(null);
         setProgress(null);
         setFiles(null);
@@ -209,7 +385,21 @@ export function ElementumSourceView(props: {
         );
       }
     },
-    [config, mediaRef, playMedia, props, t],
+    [config, gatewayUrl, mediaRef, playMedia, props, t],
+  );
+  startStreamRef.current = startStream;
+
+  const handleSelectStream = useCallback(
+    (stream: ElementumStream) => {
+      const index = visibleStreams.findIndex((candidate) =>
+        isSameStream(candidate, stream),
+      );
+      fallbackQueueRef.current = (
+        index >= 0 ? visibleStreams.slice(index + 1) : []
+      ).slice(0, 3);
+      startStream(stream);
+    },
+    [startStream, visibleStreams],
   );
 
   function handleBack() {
@@ -260,11 +450,17 @@ export function ElementumSourceView(props: {
       const label =
         progress?.state === "resolving"
           ? t("player.menus.elementum.resolving")
-          : progress?.state === "buffering"
-            ? t("player.menus.elementum.buffering", {
-                progress: Math.round(progress.bufferProgress ?? 0),
-              })
-            : t("player.menus.elementum.starting");
+          : progress?.state === "probing"
+            ? t("player.menus.elementum.checkingPlayback")
+            : progress?.state === "transcoding"
+              ? t("player.menus.elementum.transcoding", {
+                  progress: Math.round(progress.gatewayProgress ?? 0),
+                })
+              : progress?.state === "buffering"
+                ? t("player.menus.elementum.buffering", {
+                    progress: Math.round(progress.bufferProgress ?? 0),
+                  })
+                : t("player.menus.elementum.starting");
       content = (
         <Menu.TextDisplay noIcon>
           <div className="flex flex-col items-center gap-2">
@@ -278,6 +474,13 @@ export function ElementumSourceView(props: {
                 {t("player.menus.elementum.peerStatus", {
                   seeds: progress.seeds,
                   speed: formatElementumBytes(progress.downloadRate),
+                })}
+              </p>
+            ) : null}
+            {progress?.state === "transcoding" && progress.gatewayMode ? (
+              <p className="text-[11px] opacity-50">
+                {t("player.menus.elementum.transcodingMode", {
+                  mode: progress.gatewayMode,
                 })}
               </p>
             ) : null}
@@ -320,6 +523,14 @@ export function ElementumSourceView(props: {
         {t("player.menus.elementum.noneText")}
       </Menu.TextDisplay>
     );
+  } else if (visibleStreams.length === 0) {
+    content = (
+      <Menu.TextDisplay
+        title={t("player.menus.elementum.noBrowserFriendlyTitle") ?? undefined}
+      >
+        {t("player.menus.elementum.noBrowserFriendlyText")}
+      </Menu.TextDisplay>
+    );
   } else {
     content = (
       <>
@@ -328,32 +539,53 @@ export function ElementumSourceView(props: {
             {t("player.menus.elementum.startFailed", { message: startError })}
           </p>
         ) : null}
-        {streams.map((stream) => (
-          <SelectableLink
-            key={`${stream.info_hash ?? stream.uri}-${stream.provider}`}
-            onClick={() => startStream(stream)}
-            rightSide={
-              <span className="text-xs font-medium text-video-context-type-main whitespace-nowrap pl-2">
-                {t("player.menus.elementum.seeds", { seeds: stream.seeds })}
+        {visibleStreams.map((stream) => {
+          const compatibility = getElementumStreamCompatibility(stream);
+          return (
+            <SelectableLink
+              key={`${stream.info_hash ?? stream.uri}-${stream.provider}`}
+              onClick={() => handleSelectStream(stream)}
+              rightSide={
+                <span className="text-xs font-medium text-video-context-type-main whitespace-nowrap pl-2">
+                  {t("player.menus.elementum.seeds", {
+                    seeds: stream.seeds,
+                  })}
+                </span>
+              }
+            >
+              <span className="flex flex-col py-1 pr-2">
+                <span className="flex items-start gap-2">
+                  <span className="text-sm line-clamp-2 break-all">
+                    {stream.name}
+                  </span>
+                  {compatibility.browserFriendly ? (
+                    <span className="text-[10px] font-bold uppercase tracking-wide text-green-400 whitespace-nowrap">
+                      {t("player.menus.elementum.browserReady")}
+                    </span>
+                  ) : null}
+                </span>
+                <span className="text-xs opacity-60">
+                  {formatStreamMeta(stream)}
+                </span>
+                {compatibility.warnings.length > 0 ? (
+                  <span className="text-[11px] text-yellow-500/80 line-clamp-1">
+                    {compatibility.warnings.join(" · ")}
+                  </span>
+                ) : null}
+                <span className="text-[11px] opacity-40 line-clamp-1">
+                  {stream.provider}
+                </span>
               </span>
-            }
-          >
-            <span className="flex flex-col py-1 pr-2">
-              <span className="text-sm line-clamp-2 break-all">
-                {stream.name}
-              </span>
-              <span className="text-xs opacity-60">
-                {formatStreamMeta(stream)}
-              </span>
-              <span className="text-[11px] opacity-40 line-clamp-1">
-                {stream.provider}
-              </span>
-            </span>
-          </SelectableLink>
-        ))}
+            </SelectableLink>
+          );
+        })}
       </>
     );
   }
+
+  const webUiUrl = config.url
+    ? `${normalizeElementumUrl(config.url)}/web/`
+    : null;
 
   return (
     <>
@@ -362,9 +594,32 @@ export function ElementumSourceView(props: {
       </Menu.BackLink>
       <Menu.Section className="pb-4">
         {!activeStream && streams && streams.length > 0 ? (
-          <p className="text-xs opacity-60 px-1 pb-2">
-            {t("player.menus.elementum.pickHint")}
-          </p>
+          <>
+            <div className="flex items-center justify-between gap-2 pb-2 text-xs">
+              <button
+                type="button"
+                onClick={() => setOnlyBrowserFriendly((value) => !value)}
+                className="tabbable rounded bg-video-context-light/10 px-2 py-1 text-left text-video-context-type-main hover:bg-video-context-light/20"
+              >
+                {onlyBrowserFriendly
+                  ? t("player.menus.elementum.filterOn")
+                  : t("player.menus.elementum.filterOff")}
+              </button>
+              {webUiUrl ? (
+                <a
+                  href={webUiUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="underline opacity-60 hover:opacity-100"
+                >
+                  {t("player.menus.elementum.openWebUi")}
+                </a>
+              ) : null}
+            </div>
+            <p className="text-xs opacity-60 px-1 pb-2">
+              {t("player.menus.elementum.pickHint")}
+            </p>
+          </>
         ) : null}
         {content}
       </Menu.Section>
